@@ -2,8 +2,8 @@
 // street's own lights do about it. Nothing here runs for the comic look.
 //
 //   solar()       the sun's elevation and azimuth (NOAA's formulas) for a place and an instant
-//   moment()      the instant to light: Date.now() (the same instant everywhere on Earth, so the time zone cannot matter for the sun), or in a ?qa
-//                 test ?time=HH:MM (Atlanta clock) and ?date=YYYY-MM-DD
+//   moment()      the instant to light: ALWAYS 12:00 Atlanta today (daytime, Dec 2 2026); &clock=real gives Date.now() (the same instant everywhere on
+//                 Earth, so the time zone cannot matter for the sun), and in a ?qa test ?time=HH:MM (Atlanta clock) and ?date=YYYY-MM-DD still win
 //   lightFor()    everything the look needs for that sun elevation, blended smoothly between key phases (bright day, afternoon, golden hour,
 //                 sunset, the pink dusk of the title screen, blue hour, night) and under whatever cloud and rain the live weather says
 //   GLOW          the two numbers the street's lights follow (windows, signs, lamp heads: `uLit`; lamp pools, headlights: `uLamp`), shared by
@@ -73,7 +73,10 @@ function atlantaToday(t) {
 /** the instant to light: the device's own clock (never fetched), or in a ?qa page ?time=HH:MM and ?date=YYYY-MM-DD on the Atlanta clock */
 export function moment(search = location.search) {
   const q = new URLSearchParams(search), now = Date.now();
-  if (!q.has('qa') || !(q.has('time') || q.has('date'))) return now;
+  // Dec 2 2026 (Kema: "keep the game daytime"): the drive is always daytime, 12:00 on the Atlanta clock today (the sun ~33 degrees up in December:
+  // the 'day' phase), whatever the player's clock says. The real-time sun is still here: add &clock=real to the address to light by the device's
+  // clock again, or in a ?qa page ?time= / ?date= still force any moment (tools-night, the previews).
+  if (!q.has('qa') || !(q.has('time') || q.has('date'))) { if (q.get('clock') === 'real') return now; const [y, mo, d] = atlantaToday(now); return atlantaInstant(y, mo, d, 12, 0); }
   const [y, mo, d] = /^\d{4}-\d{2}-\d{2}$/.test(q.get('date') || '') ? q.get('date').split('-').map(Number) : atlantaToday(now);
   const m = /^(\d{1,2}):(\d{2})$/.exec(q.get('time') || ''), tm = m ? [+m[1], +m[2]] : (() => { const p = new Date(now); const a = new Intl.DateTimeFormat('en-US', { timeZone: ZONE, hourCycle: 'h23', hour: 'numeric', minute: 'numeric' }).formatToParts(p); return [+a.find((x) => x.type === 'hour').value, +a.find((x) => x.type === 'minute').value]; })();
   return atlantaInstant(y, mo, d, tm[0], tm[1]);
