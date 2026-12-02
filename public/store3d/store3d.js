@@ -53,7 +53,7 @@ export const LAMP = { h: 3.2, occ: 1.9, reach: 5.5, ambient: 0.8, strength: 0.6 
 /** the floor's wear, one line to edit (bakeFloorGrime; 0 = none): dirt (along walls and shelf bases, patches that cross the tiles, old spills),
  *  marks (cracks, chipped tile corners, heel marks), tape (grey tape patches over a crack) */
 export const FLOOR_WEAR = { dirt: 1, marks: 1, tape: 1 };
-export const TUNE = { key: 1.6, hemi: 0.36, env: 0.5, ex: 0.76, lm: 0.85, bloom: 0.22, bt: 1.9, sat: 0.9, con: 0.0 };   // Nov 23 2026: the softer, more pastel 'A' the owner picked (was key 1.9, hemi 0.28, ex 0.85, lm 1.0, sat 1.04, con 0.1)
+export const TUNE = { key: 1.4, hemi: 0.36, env: 0.5, ex: 0.62, lm: 0.85, bloom: 0.22, bt: 1.9, sat: 0.9, con: 0.0 };   // Dec 2 2026: dimmer, ex 0.62 / key 1.4 (was ex 0.76 / key 1.6). Nov 23 2026: the softer, more pastel 'A' the owner picked (was key 1.9, hemi 0.28, ex 0.85, lm 1.0, sat 1.04, con 0.1)
 /** The pickups' size: the pickups' own models (pickups.js) are held to ITEM_W m across; the gold ring is 1.3 m. */
 const ITEM_W = 1.05, ITEM_LOAD_MS = 15000;
 /**
@@ -70,7 +70,7 @@ const ITEM_MODELS = {
   'RICE & BEANS': { parts: [{ keep: 0, at: [-0.22, 0, 0] }, { glb: 'beans', s: 3.04, rot: [0, 0, 0], at: [0.34, 0, 0] }] },
 };
 /** how far each header sign hangs off level (radians; + = the right end up). Small, so every aisle name still reads; one is properly crooked */
-const SIGN_TILT = { k: 0.022, crooked: 3, crookedBy: -0.045 };
+const SIGN_TILT = { k: 0.006, crooked: -1, crookedBy: 0 };   // Dec 2 2026: the boards hang nearly level (the owner: 'fix the signs'; was k 0.022 with sign 3 crooked by -0.045)
 const signTilt = (i) => (i === SIGN_TILT.crooked ? SIGN_TILT.crookedBy : (T.hash(i, 1, 53) - 0.5) * 2 * SIGN_TILT.k);
 export class Store3D {
   constructor(canvas, { layout, base = new URL('../drive/', import.meta.url).href, mobile = false, pixelRatio, look = STORE_LOOK } = {}) {
@@ -331,9 +331,9 @@ export class Store3D {
     // header signs: a pink board, the lettered face toward the camera (+z)
     // (hung by hand, Nov 24 2026: each board is a little off level, SIGN_TILT[i] radians about its centre, so the lettering stays where it was)
     info.signs.forEach((s, i) => { const from = buf.count;
-      buf.box(['#ffffff', 0.4, 0, 0.55], s.x - s.w / 2, s.y - s.h / 2, s.z - 0.03, s.x + s.w / 2, s.y + s.h / 2, s.z + 0.03, { skip: '', white: wd, uv: { pz: A.cell('sign' + i) } });
-      buf.box(['#9a1a4d', 0.5, 0], s.x - s.w / 2 - 0.004, s.y - s.h / 2, s.z - 0.031, s.x + s.w / 2 + 0.004, s.y + s.h / 2 + 0.004, s.z + 0.029, { skip: 'pz', white: wd });
-      buf.tilt(from, s.x, s.y, s.z, 0, (T.hash(i, 3, 57) - 0.5) * 0.03, signTilt(i)); });
+      buf.box(['#ffffff', 0.4, 0, 0.3], s.x - s.w / 2, s.y - s.h / 2, s.z - 0.03, s.x + s.w / 2, s.y + s.h / 2, s.z + 0.03, { skip: '', white: wd, uv: { pz: A.cell('sign' + i) } });
+      buf.box(['#5c0f2c', 0.5, 0], s.x - s.w / 2 - 0.004, s.y - s.h / 2, s.z - 0.031, s.x + s.w / 2 + 0.004, s.y + s.h / 2 + 0.004, s.z + 0.029, { skip: 'pz', white: wd });
+      buf.tilt(from, s.x, s.y, s.z, 0, (T.hash(i, 3, 57) - 0.5) * 0.008, signTilt(i)); });
     // the EXIT sign over the door
     { const ex = info.exit; buf.box(['#ffffff', 0.4, 0, 0.9], ex.x - 0.45, 2.45, ex.z + 0.05, ex.x + 0.45, 2.79, ex.z + 0.13, { skip: '', white: wd, uv: { pz: A.cell('exit') } }); }
     // posters on the north wall (the wall's south face is at board y 100)

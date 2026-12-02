@@ -56,9 +56,9 @@ export function floorTextures(aniso, { rgb = FLOOR_RGB } = {}) {   // rgb: the t
 }
 
 const FONT = '"Arial Black","Helvetica Neue",Impact,"DejaVu Sans",sans-serif';
-/** a header sign: the store's pink with white lettering and a gold rule */
+/** a header sign: the store's deep rose-red with white lettering and a gold rule */
 export function drawSign(g, w, h, text) {
-  const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#f06aa8'); gr.addColorStop(0.55, '#d4306f'); gr.addColorStop(1, '#a81c55'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#c0356a'); gr.addColorStop(0.55, '#9a1f4c'); gr.addColorStop(1, '#6a1234'); g.fillStyle = gr; g.fillRect(0, 0, w, h);   // Dec 2 2026: a deep rose-red (was the bright pink #f06aa8 > #d4306f > #a81c55)
   g.fillStyle = 'rgba(255,255,255,0.16)'; g.fillRect(0, 0, w, 5);
   g.fillStyle = '#f5c518'; g.fillRect(0, h - 9, w, 5); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, h - 4, w, 4);
   let fs = h * 0.56; g.font = `bold ${fs}px ${FONT}`; while (g.measureText(text).width > w * 0.86) { fs -= 2; g.font = `bold ${fs}px ${FONT}`; }
