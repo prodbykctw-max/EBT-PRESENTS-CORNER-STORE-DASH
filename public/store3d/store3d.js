@@ -18,6 +18,7 @@ import { useAtlas, productGeometry } from './products.js';
 import { pickupGeometry, PICKUP_KINDS } from './pickups.js';
 import { buildStructure, PX, m } from './structure.js';
 import { GeoBuf, paintMaterial, withRM } from './geobuf.js';
+import { lampShadowBytes, lampKey, lampFromFile } from './lampbake.js';
 import { ATL, ATL_GRADE, atlCanvas, atlPlacements, writePlacements, ageBoard, REAL, printBoard } from './atl.js';
 /** which look the store is built in: 'atl' with ?storelook=atl in the page's address (the ATL corner store, atl.js: an alternative to compare),
  *  else 'default' (the live look, unchanged). The game page (/standalone.html?store=3d&storelook=atl) needs no code of its own: this reads its address. */
@@ -32,13 +33,19 @@ const FACE_YAW = { U: Math.PI, D: 0, L: -Math.PI / 2, R: Math.PI / 2 };   // cha
 let isoS = 0x5eed3d;
 function isoRandom() { isoS |= 0; isoS = (isoS + 0x6D2B79F5) | 0; let t = Math.imul(isoS ^ (isoS >>> 15), 1 | isoS); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
 const OURS = /\/(store3d|drive)\//;
+// SYNC is true only while the build's own code runs without a break (the constructor, and init() between two awaits): then every Math.random call
+// necessarily comes from this code or the three.js it calls, which the stack test below would answer with the private generator anyway, so it is
+// answered at once (Dec 3 2026, load time: reading the call stack on each of the build's thousands of draws cost ~1 s on a phone). Set to false
+// before every await, so anything else that runs in a gap still gets the stack test.
+let SYNC = false;
+const off = (p) => { SYNC = false; return p; };
 function guardRandom() {
   const real = Math.random;
-  const g = function () { const st = (new Error().stack || '').split('\n').slice(2).join('\n'); return OURS.test(st) ? isoRandom() : real.call(Math); };
+  const g = function () { if (SYNC) return isoRandom(); const st = (new Error().stack || '').split('\n').slice(2).join('\n'); return OURS.test(st) ? isoRandom() : real.call(Math); };
   Math.random = g; return () => { if (Math.random === g) Math.random = real; };
 }
 function withoutRandom(fn) { const real = Math.random; Math.random = isoRandom; try { return fn(); } finally { Math.random = real; } }
-const yieldNow = () => new Promise((r) => setTimeout(r, 0));
+const yieldNow = () => { SYNC = false; return new Promise((r) => setTimeout(r, 0)); };
 const lap = (o, k) => { const t = performance.now(); o[k] = Math.round(t - (o._t || t)); o._t = t; };   // how long each build step held the page (init().timings)   // init() gives the page back between its big steps (the how-to-play stays responsive)
 const KEY_DIR = new THREE.Vector3(-0.3, 1.0, -0.45).normalize();         // toward the key light: high up like the ceiling lights, a little north-west so shadows are shorter than before but clearly there (Nov 23 2026, owner: overhead light with real shadows; was -0.42, 1.0, -0.62: long diagonal shadows)
 
@@ -73,9 +80,10 @@ const ITEM_MODELS = {
 const SIGN_TILT = { k: 0.006, crooked: -1, crookedBy: 0 };   // Dec 2 2026: the boards hang nearly level (the owner: 'fix the signs'; was k 0.022 with sign 3 crooked by -0.045)
 const signTilt = (i) => (i === SIGN_TILT.crooked ? SIGN_TILT.crookedBy : (T.hash(i, 1, 53) - 0.5) * 2 * SIGN_TILT.k);
 export class Store3D {
-  constructor(canvas, { layout, base = new URL('../drive/', import.meta.url).href, mobile = false, pixelRatio, look = STORE_LOOK } = {}) {
+  constructor(canvas, { layout, base = new URL('../drive/', import.meta.url).href, mobile = false, pixelRatio, look = STORE_LOOK, lampVis = null } = {}) {
+    this.lampVisFile = lampVis;   // lampvis.json (optional: see bakeLampShadows)
     this._unguard = guardRandom();   // until init() is over (see guardRandom)
-    try { this._make(canvas, { layout, base, mobile, pixelRatio, look }); } catch (e) { this._unguard(); throw e; }
+    try { SYNC = true; this._make(canvas, { layout, base, mobile, pixelRatio, look }); } catch (e) { this._unguard(); throw e; } finally { SYNC = false; }
   }
   _make(canvas, { layout, base, mobile, pixelRatio, look }) {
     this.look_ = look; this.atl = look === 'atl'; this.real = this.atl && !!REAL.on; this.tuneBase = this.atl ? { ...TUNE, ...ATL.tune, ...(this.real ? REAL.tune : {}) } : TUNE;   // (TUNE itself is never changed)
@@ -102,16 +110,17 @@ export class Store3D {
     this.actors = {}; this.items = []; this.view = { w: 390, h: 844 };
   }
 
-  async init() { try { return await this._init(); } finally { this._unguard(); } }
+  async init() { try { return await this._init(); } finally { SYNC = false; this._unguard(); } }
   async _init() {
+    SYNC = true;   // (see SYNC: true between awaits, false across them)
     const TM = this.timings = { _t: performance.now() };
     const { layout } = this, aniso = this.mobile ? 4 : 8;
     const loader = new THREE.TextureLoader(), conc = (f, srgb) => loader.loadAsync(new URL('tex/real/' + f, this.base).href).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; return t; });
-    const [concD, concN] = await Promise.all([conc('conc_d.webp', true), conc('conc_n.webp', false)]);
-    lap(TM, 'concrete'); await yieldNow(); const wallT = T.wallTexture(aniso, { atl: this.atl && ATL.wall }), floorT = T.floorTextures(aniso, this.atl ? { rgb: ATL.floorRGB } : undefined); lap(TM, 'wallFloorTex'); await yieldNow(); const atlas = T.labelAtlas(aniso); useAtlas(atlas); this.atlas = atlas;
+    const [concD, concN] = await off(Promise.all([conc('conc_d.webp', true), conc('conc_n.webp', false)])); SYNC = true;
+    lap(TM, 'concrete'); await yieldNow(); SYNC = true; const wallT = T.wallTexture(aniso, { atl: this.atl && ATL.wall }), floorT = T.floorTextures(aniso, this.atl ? { rgb: ATL.floorRGB } : undefined); lap(TM, 'wallFloorTex'); await yieldNow(); SYNC = true; const atlas = T.labelAtlas(aniso); useAtlas(atlas); this.atlas = atlas;
     const white = atlas.cell('white'), whiteUV = [(white[0] + white[2]) / 2, (white[1] + white[3]) / 2];
-    lap(TM, 'labelAtlas'); await yieldNow(); const { aoMap, lightMap, lampVis } = this.bakeFloorLight(); lap(TM, 'floorLight'); await yieldNow();
-    const grime = this.bakeFloorGrime(); lap(TM, 'grime'); await yieldNow(); const wearTex = T.wearTexture(); lap(TM, 'wearTex'); await yieldNow();
+    lap(TM, 'labelAtlas'); await yieldNow(); SYNC = true; const { aoMap, lightMap, lampVis } = this.bakeFloorLight(); lap(TM, 'floorLight'); await yieldNow(); SYNC = true;
+    const grime = this.bakeFloorGrime(); lap(TM, 'grime'); await yieldNow(); SYNC = true; const wearTex = T.wearTexture(); lap(TM, 'wearTex'); await yieldNow(); SYNC = true;
     const mats = this.mats = {
       default: new THREE.MeshStandardMaterial({ color: 0x888888 }),
       paint: paintMaterial(atlas.map, { envMapIntensity: 0.8, wear: wearTex, ...(this.atl ? { wearK: ATL.wear } : {}), ...(this.real ? { real: REAL } : {}) }),
@@ -136,12 +145,12 @@ export class Store3D {
       mats.itemPaint = paintMaterial(atlas.map, { envMapIntensity: 0.8, wear: wearTex, wearK: ATL.wear });
       mats.floor.clearcoat = REAL.floorCoat; mats.floor.normalScale.set(REAL.floorBump, REAL.floorBump); mats.wall.normalScale.set(REAL.wallBump, REAL.wallBump);
     }
-    lap(TM, 'materials'); this.scene.environment = this.makeEnvironment(); this.scene.environmentIntensity = 0.5; lap(TM, 'environment'); await yieldNow();
+    lap(TM, 'materials'); this.scene.environment = this.makeEnvironment(); this.scene.environmentIntensity = 0.5; lap(TM, 'environment'); await yieldNow(); SYNC = true;
     const S = this.structure = buildStructure(layout, mats, { white: whiteUV, defer: true, look: this.look_ }); lap(TM, 'structure');
     { // the stock and the merged meshes, a slice at a time (the page gets a turn at least every ~30 ms)
-      let t = performance.now(); const bf = (z) => S.builder.bufFor(z), pause = async () => { if (performance.now() - t > 30) { await yieldNow(); t = performance.now(); } };
-      for (let i = 0; i < S.stock.list.length; i += 24) { S.stock.emit(bf, i, i + 24); await pause(); }
-      S.root.add(await S.builder.finishAsync(pause));
+      let t = performance.now(); const bf = (z) => S.builder.bufFor(z), pause = async () => { if (performance.now() - t > 30) { await yieldNow(); t = performance.now(); } };   // (no SYNC here: the caller sets it when it resumes)
+      for (let i = 0; i < S.stock.list.length; i += 24) { S.stock.emit(bf, i, i + 24); await off(pause()); SYNC = true; }
+      { const grp = await off(S.builder.finishAsync(pause)); SYNC = true; S.root.add(grp); }
     }
     lap(TM, 'stock'); this.scene.add(S.root); this.root = S.root;
     // lights: the sky/ground fill and one key light whose shadow map covers the whole store and is drawn once
@@ -152,8 +161,8 @@ export class Store3D {
     key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03; key.shadow.radius = 2; key.shadow.intensity = 1.0;
     key.target.position.copy(c); key.position.copy(c).addScaledVector(KEY_DIR, 70); key.target.updateMatrixWorld(); key.updateMatrixWorld(); key.shadow.camera.updateProjectionMatrix();
     key.shadow.autoUpdate = false; key.shadow.needsUpdate = true;   // static: drawn on the first frame only
-    lap(TM, 'structureLights'); await yieldNow(); this.buildSidewalk(concD, concN); lap(TM, 'sidewalk'); this.buildDecals(whiteUV); lap(TM, 'decals'); await yieldNow(); this.buildItems(); this.buildHighlight(); lap(TM, 'items');
-    await Promise.all([this.loadPeople(), this.loadItemModels()]); lap(TM, 'people'); await yieldNow();
+    lap(TM, 'structureLights'); await yieldNow(); SYNC = true; this.buildSidewalk(concD, concN); lap(TM, 'sidewalk'); this.buildDecals(whiteUV); lap(TM, 'decals'); await yieldNow(); SYNC = true; this.buildItems(); this.buildHighlight(); lap(TM, 'items');
+    await off(Promise.all([this.loadPeople(), this.loadItemModels()])); SYNC = true; lap(TM, 'people'); await yieldNow(); SYNC = true;
     this.applyTune();   // the store's light and colour (TUNE): the game uses exactly what the preview page shows
     this.resize(this.view.w, this.view.h);
     return this;
@@ -203,27 +212,14 @@ export class Store3D {
    *  how much of the lamp it sees) over (ambient + sum of lamp falloff): 1 in the open, lower in a shelf's shade. Static, so baked once.
    *  Returns a texture (red = 1 lit .. lower = shaded) on the floor's second UV set, multiplied into the floor's colour in the shader. */
   bakeLampShadows() {
-    const { board, field } = this.layout, mw = board.mw, mh = board.mh, K = 2, W = mw * K, H = mh * K, bw = m(board.w), bh = m(board.h), LAMP_H = LAMP.h, OCC_H = LAMP.occ, R = LAMP.reach;
-    const blocked = new Uint8Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) blocked[y * W + x] = field[(y / K) | 0][(x / K) | 0] === '0' ? 1 : 0;
-    const lamps = []; for (let zi = 0; zi < 10; zi++) for (let xi = 0; xi < 4; xi++) lamps.push([2.6 + xi * 4.5 + (zi % 2) * 2.0, 4.5 + zi * 4.2]);
-    const E = new Float32Array(W * H), N = new Float32Array(W * H), px = W / bw, pz = H / bh, off = [[0, 0], [0.55, 0], [-0.55, 0], [0, 0.55], [0, -0.55]];
-    for (const [lx, lz] of lamps) {
-      const x0 = Math.max(0, Math.floor((lx - R) * px)), x1 = Math.min(W - 1, Math.ceil((lx + R) * px)), z0 = Math.max(0, Math.floor((lz - R) * pz)), z1 = Math.min(H - 1, Math.ceil((lz + R) * pz));
-      for (let zt = z0; zt <= z1; zt++) for (let xt = x0; xt <= x1; xt++) {
-        const wx = (xt + 0.5) / px, wz = (zt + 0.5) / pz, d = Math.hypot(wx - lx, wz - lz); if (d >= R) continue;
-        const f = 1 - (d / R) * (d / R), w = f * f, i = zt * W + xt; N[i] += w;
-        if (blocked[i]) { E[i] += w; continue; }   // under a fixture: not seen, left unshaded
-        let vis = 0;
-        for (const [ox, oz] of off) {
-          const tx = lx + ox, tz = lz + oz, steps = Math.max(4, Math.ceil(Math.hypot(tx - wx, tz - wz) * 6)); let seen = 1;
-          for (let k = 1; k < steps; k++) { const t = k / steps; if (t * LAMP_H > OCC_H) break; const cx = Math.floor((wx + (tx - wx) * t) * px), cz = Math.floor((wz + (tz - wz) * t) * pz); if (cx >= 0 && cz >= 0 && cx < W && cz < H && blocked[cz * W + cx]) { seen = 0; break; } }
-          vis += seen;
-        }
-        E[i] += w * vis / off.length;
-      }
-    }
+    // the values: from lampvis.json when it was made from this layout / LAMP / code (fetched with the store), else worked out here (lampbake.js)
+    const { board, field } = this.layout, mw = board.mw, mh = board.mh, K = 2, W = mw * K, H = mh * K, bw = m(board.w), bh = m(board.h);
+    let q = null;
+    try { if (this.lampVisFile) q = lampFromFile(this.lampVisFile, lampKey(field, mw, mh, bw, bh, LAMP), W, H); } catch (e) { q = null; }
+    this.lampVisFrom = q ? 'file' : 'computed';
+    if (!q) q = lampShadowBytes(field, mw, mh, bw, bh, LAMP);
     const b = document.createElement('canvas'); b.width = W; b.height = H; const bg = b.getContext('2d'), id = bg.createImageData(W, H), d = id.data;
-    for (let i = 0; i < W * H; i++) { const lit = N[i] > 0 ? (LAMP.ambient + E[i]) / (LAMP.ambient + N[i]) : 1, q = (1 - LAMP.strength * (1 - lit)) * 255; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = q; d[i * 4 + 3] = 255; }
+    for (let i = 0; i < W * H; i++) { d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = q[i]; d[i * 4 + 3] = 255; }
     bg.putImageData(id, 0, 0); const t = T.tex(b, { srgb: false, aniso: 1 }); t.channel = 1; return t;
   }
 

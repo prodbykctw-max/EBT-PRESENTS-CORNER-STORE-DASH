@@ -367,12 +367,14 @@ export function* splitMeshSteps(o, cell) {
   const g = o.geometry, P = g.attributes.position, I = g.index ? g.index.array : null, n = I ? I.length : P.count;
   o.updateMatrixWorld(true);
   const m = o.matrixWorld.elements, cells = new Map();
+  // (a plain, not normalized, not interleaved xyz attribute: read its array directly, the very numbers getX/getY/getZ return)
+  const A = !P.isInterleavedBufferAttribute && !P.normalized && P.itemSize === 3 ? P.array : null;
   for (let k = 0; k < n; k += 3) {
     if ((k & 2047) === 0 && due()) yield 'split';
     // the triangle's centre in world x/z picks its tile
     let cx = 0, cz = 0;
     for (let q = 0; q < 3; q++) {
-      const v = I ? I[k + q] : k + q, x = P.getX(v), y = P.getY(v), z = P.getZ(v);
+      const v = I ? I[k + q] : k + q, x = A ? A[v * 3] : P.getX(v), y = A ? A[v * 3 + 1] : P.getY(v), z = A ? A[v * 3 + 2] : P.getZ(v);
       cx += m[0] * x + m[4] * y + m[8] * z + m[12]; cz += m[2] * x + m[6] * y + m[10] * z + m[14];
     }
     const key = Math.floor(cx / 3 / cell) * 65536 + Math.floor(cz / 3 / cell);
@@ -386,10 +388,16 @@ export function* splitMeshSteps(o, cell) {
     for (const [name, attr] of Object.entries(g.attributes)) t.setAttribute(name, attr);   // shared, not copied
     t.setIndex(new THREE.BufferAttribute(big32 ? Uint32Array.from(list) : Uint16Array.from(list), 1));
     const box = new THREE.Box3(), v = new THREE.Vector3();
-    for (const i of list) box.expandByPoint(v.fromBufferAttribute(P, i));
+    if (A) {   // (the same min / max / squared distances as expandByPoint and distanceToSquared, without a call per vertex)
+      let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+      for (let j = 0; j < list.length; j++) { const i = list[j] * 3, x = A[i], y = A[i + 1], z = A[i + 2]; x0 = Math.min(x0, x); y0 = Math.min(y0, y); z0 = Math.min(z0, z); x1 = Math.max(x1, x); y1 = Math.max(y1, y); z1 = Math.max(z1, z); }
+      box.min.set(x0, y0, z0); box.max.set(x1, y1, z1);
+    } else for (const i of list) box.expandByPoint(v.fromBufferAttribute(P, i));
     t.boundingBox = box;
     const c = box.getCenter(new THREE.Vector3());
-    let r2 = 0; for (const i of list) r2 = Math.max(r2, c.distanceToSquared(v.fromBufferAttribute(P, i)));
+    let r2 = 0;
+    if (A) { const cx = c.x, cy = c.y, cz = c.z; for (let j = 0; j < list.length; j++) { const i = list[j] * 3, dx = cx - A[i], dy = cy - A[i + 1], dz = cz - A[i + 2]; r2 = Math.max(r2, dx * dx + dy * dy + dz * dz); } }
+    else for (const i of list) r2 = Math.max(r2, c.distanceToSquared(v.fromBufferAttribute(P, i)));
     t.boundingSphere = new THREE.Sphere(c, Math.sqrt(r2));
     const tile = new THREE.Mesh(t, o.material);
     tile.position.copy(o.position); tile.quaternion.copy(o.quaternion); tile.scale.copy(o.scale);
