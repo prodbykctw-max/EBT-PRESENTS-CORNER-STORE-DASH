@@ -67,6 +67,23 @@
   /* the two how-to-play screens (the drive's, then the store's once you get there) sit on a plain black page:
      nothing of the game shows through behind them */
   #ovDriveHow, #ovHow{ background:#000; }
+  /* how-to-play layout (Dec 3 2026): title, one line, three numbered rows, one perk line, one big button.
+     Same pink / navy / gold as the title card; nothing moves, nothing pulses. */
+  .ht{ width:100%; max-width:360px; display:flex; flex-direction:column; align-items:stretch; gap:14px; text-align:left; }
+  .ht-eye{ font-size:11px; letter-spacing:.22em; color:var(--cream); opacity:.8; text-align:center; }
+  .ht-title{ font-size:30px; line-height:1; font-weight:900; color:var(--gold); text-shadow:3px 3px 0 var(--navy); text-align:center; margin:0; }
+  .ht-title span{ display:block; font-size:17px; color:#fff; text-shadow:2px 2px 0 var(--navy); margin-top:6px; letter-spacing:.04em; }
+  .ht-sub{ font-size:12px; font-weight:700; letter-spacing:.08em; text-align:center; }
+  .ht-sub b, .ht-perk b{ color:var(--gold); }
+  .ht-rows{ list-style:none; margin:4px 0 0; padding:0; display:flex; flex-direction:column; gap:10px; }
+  .ht-rows li{ display:flex; align-items:center; gap:12px; background:var(--navy); border:3px solid var(--pink); padding:10px 12px; }
+  .ht-n{ flex:0 0 40px; width:40px; height:40px; display:flex; align-items:center; justify-content:center; font-style:normal; font-size:22px; font-weight:900;
+    color:var(--navy); background:linear-gradient(160deg,var(--gold),var(--coral)); border:3px solid var(--cream); border-radius:50%; box-shadow:0 3px 0 var(--magenta); }
+  .ht-rows p{ margin:0; font-size:14px; font-weight:900; letter-spacing:.05em; line-height:1.3; }
+  .ht-rows p b{ color:var(--gold); }
+  .ht-rows small{ display:block; margin-top:4px; font-size:10.5px; font-weight:700; letter-spacing:.03em; opacity:.72; line-height:1.55; }
+  .ht-perk{ font-size:12px; font-weight:900; letter-spacing:.08em; text-align:center; }
+  .ht-keys{ font-size:10.5px; letter-spacing:.06em; opacity:.6; text-align:center; }
   .card{ background:linear-gradient(160deg,var(--pink),var(--magenta));
     border:4px solid var(--navy); box-shadow:0 6px 0 var(--navy), 0 0 0 3px var(--gold);
     padding:22px 18px 18px; max-width:340px; width:92%; }
@@ -211,23 +228,34 @@
   </div>
 
   <div class="ov" id="ovDriveHow" data-solid>
-    <div class="rules">
-      THE <b>BULLY</b>'S ON YOUR HEELS<br>
-      RUN TO YOUR <b>CAR</b> (HAZARD LIGHTS ON)<br>
-      RACE HIM TO THE <b>CORNER STORE</b><br>
-      PARK IN THE <b>SPOT</b> · DON'T HIT THE <b>POLICE</b>
+    <div class="ht">
+      <div class="ht-eye">STEP 1 OF 2 &middot; THE DRIVE</div>
+      <h2 class="ht-title">BEAT HIM <span>TO THE STORE</span></h2>
+      <div class="ht-sub">THE <b>BULLY</b>'S ON YOUR HEELS</div>
+      <ol class="ht-rows">
+        <li><i class="ht-n">1</i><p><b>RUN</b> TO YOUR CAR<small>DRAG ANYWHERE &middot; BUILDINGS BLOCK YOU</small></p></li>
+        <li><i class="ht-n">2</i><p><b>DRIVE</b> TO THE STORE<small>HOLD LEFT / RIGHT TO STEER &middot; LET GO TO STRAIGHTEN<br>GAS TO GO &middot; BRAKE TO STOP (HOLD = REVERSE) &middot; HORN CLEARS THE WAY</small></p></li>
+        <li><i class="ht-n">3</i><p><b>PARK</b> IN THE SPOT<small>DON'T HIT THE POLICE</small></p></li>
+      </ol>
+      <div class="ht-perk">BEAT HIM THERE = <b>HEAD START</b> IN THE STORE</div>
+      <div class="ht-keys">ARROWS / WASD &middot; SPACE = HORN &middot; P = PAUSE</div>
     </div>
-    <div class="hint">ON FOOT: DRAG ANYWHERE · YOU RUN THE WAY YOU DRAG<br>RUN ANYWHERE OUTSIDE · BUILDINGS BLOCK YOU<br>DRIVING: HOLD ◀ ▶ TO STEER · LET GO TO STRAIGHTEN<br>GAS TO GO · BRAKE TO STOP (HOLD = REVERSE)<br>HORN CLEARS THE WAY<br>ARROWS / WASD · SPACE = HORN · P = PAUSE<br>BEAT HIM THERE = HEAD START IN THE STORE</div>
     <button class="btn" id="btnDrive">START DRIVE</button>
   </div>
 
   <div class="ov" id="ovHow" data-solid>
-    <div class="rules">
-      GRAB EVERYTHING ON THE <b>EBT LIST</b><br>
-      DON'T GET CAUGHT BY THE <b>BULLY</b><br>
-      HIT <b>CHECKOUT</b> TO WIN
+    <div class="ht">
+      <div class="ht-eye">STEP 2 OF 2 &middot; THE STORE</div>
+      <h2 class="ht-title">GRAB IT ALL <span>BEFORE HE CATCHES YOU</span></h2>
+      <div class="ht-sub">DRAG ANYWHERE TO MOVE</div>
+      <ol class="ht-rows">
+        <li><i class="ht-n">1</i><p><b>GRAB</b> EVERYTHING ON THE EBT LIST<small>ITEMS BACK TO BACK (4 S) = COMBO x2, x3</small></p></li>
+        <li><i class="ht-n">2</i><p><b>DODGE</b> THE BULLY<small>RED RING UNDER HIM = HE'S LUNGING. SIDESTEP<br>1 CONTINUE PER RUN &middot; ITEMS KEPT</small></p></li>
+        <li><i class="ht-n">3</i><p><b>CHECKOUT</b> TO WIN<small>PAY BEFORE HE GETS IN = +2,000 &middot; NEVER CAUGHT = +1,000</small></p></li>
+      </ol>
+      <div class="ht-perk"><b>FASTER RUN</b> = BIGGER SCORE</div>
+      <div class="ht-keys">ARROWS / WASD &middot; P = PAUSE</div>
     </div>
-    <div class="hint">DRAG ANYWHERE ON THE SCREEN TO MOVE<br>RED RING UNDER HIM = HE'S LUNGING — SIDESTEP<br>ARROWS / WASD · P = PAUSE<br>1 CONTINUE PER RUN — ITEMS KEPT<br>ITEMS BACK TO BACK (4 S) = COMBO x2, x3<br>PAY BEFORE HE GETS IN = +2,000 · NEVER CAUGHT = +1,000<br>FASTER RUN = BIGGER SCORE</div>
     <button class="btn" id="btnStart">START RUN</button>
   </div>
 
