@@ -89,19 +89,30 @@ function lawnVariation(m) {
 /** triangulate a polygon, split big triangles, and drape every vertex on the terrain. A generator: it yields every few milliseconds (steps.js) so a park of a few thousand
  *  triangles does not hold the page up in one piece. The split is a depth-first walk with its own stack (quarters taken in the order a, b, c, middle, as the recursion it replaces did), so the
  *  triangles come out in the same order. */
+/** a float32 list that grows by doubling: the cover's millions of vertices go straight into float32 (the rounding the Float32BufferAttribute did later, done on the way in),
+ *  instead of a JS array of doubles copied once the build is done (~100 MB of heap on the phone) */
+class F32List {
+  constructor() { this.a = new Float32Array(4096); this.n = 0; }
+  room(k) { if (this.n + k > this.a.length) { const b = new Float32Array(Math.max(this.a.length * 2, this.n + k)); b.set(this.a); this.a = b; } }
+  get array() { return this.a.subarray(0, this.n); }
+}
+const SAG_AT = [[1 / 3, 1 / 3, 1 / 3], [0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5]];   // where drapedPolygon measures the sag (barycentric weights)
 function* drapedPolygon(pts, ground, z, into, onRoad, due) {
-  const tris = THREE.ShapeUtils.triangulateShape(pts.map(([x, y]) => new THREE.Vector2(x, y)), []);
+  // (Dec 3 2026, load time: the same arithmetic in the same order as before, without the small arrays it made on every triangle (the weights, the
+  //  winding list, the destructuring), and the corners' ground heights reused at the leaf instead of asked for again: tools-load/cityhash.mjs gives the same hash)
+  const tris = THREE.ShapeUtils.triangulateShape(pts.map(([x, y]) => new THREE.Vector2(x, y)), []), P = into.pos, U = into.uv;
   for (const t of tris) {
     const stack = [[pts[t[0]], pts[t[1]], pts[t[2]], 0]];
     while (stack.length) {
-      const [a, b, c, depth] = stack.pop();
+      const e = stack.pop(), a = e[0], b = e[1], c = e[2], depth = e[3];
       const L = Math.max(Math.hypot(a[0] - b[0], a[1] - b[1]), Math.hypot(b[0] - c[0], b[1] - c[1]), Math.hypot(c[0] - a[0], c[1] - a[1]));
       // the terrain is piecewise-flat on an 8 m grid: a triangle spanning a crease sags under it. Measure the sag at
       // its centre and edge midpoints; split coarse (>4 m) or sagging triangles, so the cover follows the ground
       // exactly where it bends and stays light where it's flat
       const za = ground(a[0], a[1]), zb = ground(b[0], b[1]), zc = ground(c[0], c[1]);
       let sag = 0;
-      for (const [wa, wb, wc] of [[1 / 3, 1 / 3, 1 / 3], [0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5]]) {
+      for (let s = 0; s < 4; s++) {
+        const w = SAG_AT[s], wa = w[0], wb = w[1], wc = w[2];
         const x = a[0] * wa + b[0] * wb + c[0] * wc, y = a[1] * wa + b[1] * wb + c[1] * wc;
         sag = Math.max(sag, ground(x, y) - (za * wa + zb * wb + zc * wc));
       }
@@ -112,7 +123,10 @@ function* drapedPolygon(pts, ground, z, into, onRoad, due) {
       }
       const lift = Math.max(0, sag + 0.005);                                  // whatever's left is a few mm
       const up = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0;
-      for (const q of up ? [a, b, c] : [a, c, b]) { into.pos.push(q[0], ground(q[0], q[1]) + z + lift, -q[1]); into.uv.push(q[0] / 4, q[1] / 4); }
+      const q1 = up ? b : c, z1 = up ? zb : zc, q2 = up ? c : b, z2 = up ? zc : zb;   // wound a, b, c (or a, c, b)
+      P.room(9); U.room(6); const pa = P.a, ua = U.a; let n = P.n, k = U.n;
+      pa[n] = a[0]; pa[n + 1] = za + z + lift; pa[n + 2] = -a[1]; pa[n + 3] = q1[0]; pa[n + 4] = z1 + z + lift; pa[n + 5] = -q1[1]; pa[n + 6] = q2[0]; pa[n + 7] = z2 + z + lift; pa[n + 8] = -q2[1]; P.n = n + 9;
+      ua[k] = a[0] / 4; ua[k + 1] = a[1] / 4; ua[k + 2] = q1[0] / 4; ua[k + 3] = q1[1] / 4; ua[k + 4] = q2[0] / 4; ua[k + 5] = q2[1] / 4; U.n = k + 6;
       if (due()) yield 'cover';
     }
   }
@@ -128,7 +142,7 @@ export function* buildCoverSteps(W, ground, tex, streets) {
     if (due()) yield 'cover';
     const cx = a.pts.reduce((t, p) => t + p[0], 0) / a.pts.length, cy = a.pts.reduce((t, p) => t + p[1], 0) / a.pts.length;
     const key = a.kind + '|' + Math.floor(cx / 200) + ',' + Math.floor(cy / 200);
-    const d = byKind[key] || (byKind[key] = { kind: a.kind, pos: [], uv: [] });
+    const d = byKind[key] || (byKind[key] = { kind: a.kind, pos: new F32List(), uv: new F32List() });
     // stack cover kinds a hair apart so overlapping lots never z-fight
     yield* drapedPolygon(a.pts, ground, LEVEL.AREA + (a.kind === 'parking' ? 0.012 : a.kind === 'pitch' || a.kind === 'playground' ? 0.02 : 0.006), d, onRoad, due);
   }
@@ -137,7 +151,7 @@ export function* buildCoverSteps(W, ground, tex, streets) {
     if (due()) yield 'cover';
     const kind = d.kind;
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(d.pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(d.uv, 2));
+    g.setAttribute('position', new THREE.Float32BufferAttribute(d.pos.array, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(d.uv.array, 2));
     g.computeVertexNormals();
     const c = COVER[kind] || COVER.grass;
     const isGrass = c.tex === 'grass' && !!tex.grass;

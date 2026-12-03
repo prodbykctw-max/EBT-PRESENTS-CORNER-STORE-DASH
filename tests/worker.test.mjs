@@ -304,3 +304,14 @@ test('v1 names: fullwidth/superscript fold to plain letters, Cyrillic lookalikes
     assert.equal((await worker.fetch(post({ ...perfect, name }), env)).status, 201, name);
   assert.deepEqual(env.DB.rows.map((r) => r[0]), ['ACE', 'ACE', 'AE', 'ACE', 'JOSÉ', 'A'.repeat(15) + 'B']);
 });
+
+// the 3D store's precomputed floor lamp shadows (public/store3d/lampvis.json) must be made from the current layout, LAMP and lampbake.js
+// (a stale file is never used, the build just works them out again, slower): node tools-store3d/bake_lampvis.mjs rewrites it
+import { expected as lampExpected } from '../tools-store3d/bake_lampvis.mjs';
+import { lampShadowBytes as lampBytes } from '../public/store3d/lampbake.js';
+test('store lampvis.json is current and decodes to the computed shadows', () => {
+  const e = lampExpected(), f = JSON.parse(readFileSync(new URL('../public/store3d/lampvis.json', import.meta.url)));
+  assert.equal(f.key, e.key, 'lampvis.json is stale: run node tools-store3d/bake_lampvis.mjs');
+  assert.deepEqual([f.w, f.h], [e.w, e.h]);
+  assert.ok(Buffer.from(f.b64, 'base64').equals(Buffer.from(lampBytes(e.field, e.mw, e.mh, e.bw, e.bh, e.LAMP))));
+});

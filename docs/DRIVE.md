@@ -991,6 +991,12 @@ How long START DRIVE takes to reach the first frame, and what was done about it 
   Still costly and not splittable: GL-bound steps (PMREM sky, render targets, texture uploads, shader compile, the first frame) are one long task each; on software WebGL they are seconds, on a phone GPU far less.
   Tools: `tools-load/prebuild.mjs` (tap to first drive frame, cases a/b/c/d, long tasks, rAF gaps, heap), `prepprof.mjs`, `chunks.mjs` (longest CPU chunk per builder), `prerandom.mjs`, `prepflow.mjs`.
 
+- **City build CPU (Dec 3 2026).** Profiling the build in node (`tools-load/cityhash.mjs` with `--cpu-prof`) put a third of it in `drapedPolygon` (landscape.js): the parks and
+  lawns are ~1.5 million triangles, and every triangle made small arrays (the sag weights, the winding list, destructuring) and pushed into JS arrays of doubles that were
+  copied to float32 at the end (~100 MB of heap). It now writes straight into growing float32 lists (`F32List`, the same rounding), reuses the corners' ground heights,
+  and makes no per-triangle arrays; `splitMeshSteps` (city.js) reads plain position arrays directly for the tile keys and bounds, `SegIndex.covering` (roads.js) loops by
+  index. Same arithmetic in the same order: `cityhash.mjs` (every mesh's geometry, index, bounds, transform, material, and the Math.random draws) prints the same hash
+  (8c2a8412d100c81a) before and after, and FREEZE frames are pixel-identical. Node, one core: ~3.0-4.0 s -> ~1.9-2.7 s.
 - **Marks.** `performance.getEntriesByType('mark')` filtered to `drive:` gives the phases: start, downloaded, assets-ready, buildCity, upgradeCity, cars-people-ready, crowd, pre-first-frame, first-frame,
   flyover-or-chase-start. `tools-load/net.mjs` (requests + timing on a throttled link), `sum.mjs`, `lastdl.mjs`, `prof.mjs` (CPU profile by phase), `rn.mjs` (Math.random count and state vs another server), `pix.mjs` (frame hash).
   On software WebGL the renderer, render-target and first-frame numbers are the CPU emulating a GPU and mean nothing for a phone; the JS phases (buildCity: landscape `drapedPolygon`, roads `ribbonMesh`, ground sampling) are real CPU.

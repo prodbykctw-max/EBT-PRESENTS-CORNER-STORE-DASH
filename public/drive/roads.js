@@ -52,8 +52,9 @@ class SegIndex { // spatial grid of road centre-line segments: "is this point on
   }
   /** nearest segment whose ribbon contains (x, y), ignoring road `skip` */
   covering(x, y, skip, margin = 0) {
-    const segs = this.g.get(Math.floor(x / this.cell) + ',' + Math.floor(y / this.cell)) || [];
-    for (const [ax, ay, bx, by, hw, id] of segs) {
+    const segs = this.g.get(Math.floor(x / this.cell) + ',' + Math.floor(y / this.cell)); if (!segs) return null;
+    for (let j = 0; j < segs.length; j++) {   // (an index loop: destructuring each segment was most of this function's time in the city build)
+      const sg = segs[j], ax = sg[0], ay = sg[1], bx = sg[2], by = sg[3], hw = sg[4], id = sg[5];
       if (id === skip) continue;
       const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
       if (Math.hypot(x - ax - t * dx, y - ay - t * dy) < hw + margin) return { ax, ay, bx, by, hw, id };

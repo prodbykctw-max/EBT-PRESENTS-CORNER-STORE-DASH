@@ -1327,7 +1327,7 @@ function startPrepared(){
 // Once you get to the store (the drive is over, or there is no drive): the store's how-to-play, on its own plain
 // screen. START RUN starts the run, then banks the drive's bonus on top of the fresh score.
 var arrival=null;
-function showStoreHow(r,from){ arrival=r||null; S.mode="how"; storeView(false); hide("ovTitle"); hide("ovDriveHow"); show("ovHow",0,from); buildStore3D(700); store3dGate(); }   // (?store=3d only: built once the how-to-play has come up)
+function showStoreHow(r,from){ arrival=r||null; S.mode="how"; storeView(false); hide("ovTitle"); hide("ovDriveHow"); show("ovHow",0,from); buildStore3D(480); store3dGate(); }   // (?store=3d only: built once the how-to-play has come up)
 /* The store only shows on its own turn: dimmed behind the title card, then the run and its pause / end screens. From
    the drive's how-to-play until START RUN (the drive, its loading screens, the store's how-to-play) it is hidden and
    not drawn at all, so no fade or hand-off can ever flash it, and a phone isn't drawing a hidden store under the drive. */
@@ -1846,7 +1846,9 @@ function fetchStore3D(){   // network only (code + layout): during the drive
   // Math.random (the item order, the bully's spawn) is the same with or without the 3D store. Not while the drive runs: its
   // traffic draws from the shared one, as it always has.
   var unguard=S.mode==="drive"? function(){} : store3dGuard();
-  S3.files=Promise.all([import("./store3d/store3d.js"), fetch("./store3d/layout.json").then(function(r){ if(!r.ok) throw new Error("layout.json "+r.status); return r.json(); })]);
+  S3.files=Promise.all([import("./store3d/store3d.js"), fetch("./store3d/layout.json").then(function(r){ if(!r.ok) throw new Error("layout.json "+r.status); return r.json(); }),
+    // the floor's lamp shadows, worked out ahead of time (store3d/lampbake.js); optional: without it the build works them out itself
+    fetch("./store3d/lampvis.json").then(function(r){ return r.ok? r.json() : null; }).catch(function(){ return null; })]);
   S3.files.then(function(){ unguard(); S3.ms.fetched=performance.now(); }, function(e){ unguard(); store3dFail(e); });
 }
 function store3dGuard(){   // until the returned function is called: calls to Math.random from /drive/ or /store3d/ code get a private generator
@@ -1867,7 +1869,7 @@ function buildStore3D(delay){   // the build (geometry, textures, the people, sh
       document.body.insertBefore(cv, view); S3.cv=cv;
       cv.addEventListener("webglcontextlost",function(e){ e.preventDefault(); store3dFail(new Error("WebGL context lost")); });
       var coarse=typeof matchMedia==="function" && matchMedia("(pointer: coarse)").matches;
-      var st=new a[0].Store3D(cv,{layout:a[1], mobile:coarse});
+      var st=new a[0].Store3D(cv,{layout:a[1], mobile:coarse, lampVis:a[2]});
       return st.init().then(function(){
         if(S3.state!=="building") return;
         st.resize(window.innerWidth||390, window.innerHeight||780);
