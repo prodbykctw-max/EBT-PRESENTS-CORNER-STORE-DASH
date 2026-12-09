@@ -3,6 +3,11 @@ main = "worker/index.js"
 compatibility_date = "2025-06-01"
 workers_dev = true
 
+# Before every deploy: public/asset-manifest.json, the content hash of every file (the service worker public/sw.js serves a file it has kept
+# only while its hash is unchanged, so repeat visits download nothing that has not changed). Made here so it always matches what goes live.
+[build]
+command = "node scripts/asset-manifest.mjs"
+
 # The Worker serves the static game itself, so there is one deploy, one origin,
 # and no CORS hop between the game and its leaderboard.
 [assets]

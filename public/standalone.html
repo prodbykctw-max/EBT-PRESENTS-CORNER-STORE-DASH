@@ -3274,6 +3274,8 @@ function init(){
   el("btnStart").addEventListener("click",function(){ if(store3dPending()) return; sfx.start(); startStoreRun(); });   // (the button waits for the 3D store, store3dGate)
   springButtons();
   prefetchDrive();
+  // repeat visits load the game's files from the phone (public/sw.js: each file kept under the hash of its content, so never a stale one); ?nosw to test without
+  if("serviceWorker" in navigator && /^https?:$/.test(location.protocol) && !/[?&]nosw\b/.test(location.search)) navigator.serviceWorker.register("sw.js").catch(function(){});
   el("btnAgain").addEventListener("click",startRun);
   el("btnCredits").addEventListener("click",creditsIn);
   el("cAgain").addEventListener("click",startRun);

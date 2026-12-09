@@ -17,6 +17,7 @@ const [hero, props, trees] = await Promise.all(['hero.glb', 'props.glb', 'trees.
 // Math.random draws the build took and how long it ran. Two versions of the build code that print the same hash and draws make the same city.
 //   node tools-load/cityhash.mjs [runs]
 import { createHash } from 'node:crypto';
+if (process.env.LAWN) globalThis.location.search = '?lawn=' + process.env.LAWN;   // (compare the lighter ground-cover options: landscape.js COVER_SPLIT)
 const { pace } = await import(file('steps.js').href); pace.slow = false;
 const city = await import(file('city.js').href), { RouteFrame } = await import(file('runner.js').href);
 // BAKED=1: hand the city build setback.json, as drive.js does (the hash must not change)
@@ -45,7 +46,8 @@ for (let r = 0; r < runs; r++) {
     if (g.boundingBox) h.update('bb:' + [...g.boundingBox.min.toArray(), ...g.boundingBox.max.toArray()].join(',') + '\n');
     if (g.boundingSphere) h.update('bs:' + [...g.boundingSphere.center.toArray(), g.boundingSphere.radius].join(',') + '\n');
   });
-  hashes.push(h.digest('hex').slice(0, 16)); if (r === 0) console.log(JSON.stringify({ meshes, verts }));
+  let cover = 0; root.traverse((o) => { if (/^cover_/.test(o.name) && o.geometry) cover += o.geometry.attributes.position.count / 3; });
+  hashes.push(h.digest('hex').slice(0, 16)); if (r === 0) console.log(JSON.stringify({ meshes, verts, coverTriangles: cover }));
 }
 console.log('setback', JSON.stringify((await import(file('setback.js').href)).setbackUsed));
 console.log(JSON.stringify({ hashes, draws, ms: times }));   // (each run in one process continues landscape.js's own scatter seed, so run 2 differs from run 1: compare run by run)

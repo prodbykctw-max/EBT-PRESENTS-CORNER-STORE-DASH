@@ -24,3 +24,6 @@ drive/art/foliage/
 
 # local HTTPS dev certificate (scripts/serve.mjs)
 .certs/
+
+# made by scripts/asset-manifest.mjs at deploy (wrangler [build]); never commit it
+public/asset-manifest.json
