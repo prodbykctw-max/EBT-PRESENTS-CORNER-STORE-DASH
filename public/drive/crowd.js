@@ -7,6 +7,7 @@
 // comes close. The whole route is populated from the start; only the stretch around the car is simulated and drawn,
 // so nobody is ever spawned, moved or removed where the player could see it.
 import * as THREE from './vendor/three.module.min.js';
+import { PHONE_LIGHT_ON, PHONE_LIGHT } from './phone.js';
 import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 import { LEVEL } from './levels.js';
 import { uploadUsed, shadowSplit } from './runner.js';
@@ -128,7 +129,7 @@ export class Crowd {
     this.footAt = heightAt || surfAt;
     // the whole route is populated from the start (one person per ~5 m of sidewalk, 6.5 m on phones); only the
     // stretch around the car is simulated and drawn, so nobody ever has to be moved or spawned in view
-    this.spacing = mobile ? 6.5 : 5;
+    this.spacing = PHONE_LIGHT_ON ? PHONE_LIGHT.peopleSpacing : mobile ? 6.5 : 5;   // (phones: fewer people, phone.js)
     // --- sidewalk bands every 2 m on each side: from just past the curb/roadway out to the building line
     const n = Math.ceil(route.length / 2) + 1;
     this.band = { 1: [new Float32Array(n), new Float32Array(n)], [-1]: [new Float32Array(n), new Float32Array(n)] };

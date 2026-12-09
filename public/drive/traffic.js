@@ -1,3 +1,4 @@
+import { PHONE_LIGHT_ON, PHONE_LIGHT } from './phone.js';
 // Traffic that drives like traffic. Everything here runs in route space (s along the street, d across it) and moves the
 // cars of runner.js's World: no mesh, no THREE, so the logic reads (and tests) on its own.
 //
@@ -24,7 +25,7 @@
 export const LIMIT = 11.2;
 /** How much of the old traffic there is, 0..1. The owner asked for 75 % less, so 0.25. Every source of moving vehicles is scaled by it (runner.js plan(), the
  *  oncoming feed, the cross streets' cap; feed() below) and nothing else is: parked cars, the streetcar and the BUSTED backup are not traffic in this sense. */
-export const TRAFFIC = 0.25;
+export const TRAFFIC = 0.25 * (PHONE_LIGHT_ON ? PHONE_LIGHT.traffic : 1);   // (phones: fewer cars, phone.js)
 /** The cars joining from behind (feed) are limited by the 55 m gate around the spot they join at, not by how often they try: with the street emptier the gate
  *  blocks far less, so cutting the tries to a quarter (TRAFFIC) left 57 % of the cars they used to add (measured, 12 runs), and 0.44 of that still 1.8 times too
  *  many (40 runs). Calibrated by measurement: this share of TRAFFIC is the chance that a try goes ahead, which leaves them the quarter. */

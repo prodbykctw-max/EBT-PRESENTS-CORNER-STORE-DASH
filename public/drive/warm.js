@@ -1,3 +1,4 @@
+import { PHONE_LIGHT_ON, PHONE_LIGHT } from './phone.js';
 // Start the drive's downloads early, and all at once.
 //
 // The drive needs about 8 MB of files (models, textures, the people / cars / animals data, the sounds). Asked for in the order the code
@@ -34,7 +35,7 @@ export function dataFiles({ real = q('look') !== 'comic' } = {}) {
     const cars = q('cars');
     if (cars === null || cars === '') later.push('cars/bc.cars');
     else for (const n of new Set(cars.toUpperCase().split(/[,|]/).filter((s) => /^(A|B|C|BC)$/.test(s)))) later.push(`cars/${n.toLowerCase()}.cars`);
-    if (!off(q('animals'))) later.push('animals/animals.json', 'animals/animals.bin', 'animals/dog.webp', 'animals/dog_n.webp', 'animals/pigeon.webp');
+    if (!off(q('animals')) && !(PHONE_LIGHT_ON && !PHONE_LIGHT.realAnimals)) later.push('animals/animals.json', 'animals/animals.bin', 'animals/dog.webp', 'animals/dog_n.webp', 'animals/pigeon.webp');
     const pq = (q('people') || 'b').toLowerCase(), kinds = off(pq) ? '' : /^[ab]+$/.test(pq) ? pq : 'b';   // (drive.js peopleKindsFromURL)
     if (kinds.includes('b')) later.push('people-real/people2.json', 'people-real/people2.bin');
   }

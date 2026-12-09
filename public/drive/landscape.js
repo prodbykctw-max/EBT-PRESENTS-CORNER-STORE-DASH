@@ -97,10 +97,10 @@ class F32List {
   get array() { return this.a.subarray(0, this.n); }
 }
 /** How finely the ground cover (parks, lawns, lots) is cut to follow the terrain: a triangle is split while an edge is longer than `edge` m, or while it
- *  sags more than `sag` m under the ground and is longer than `min` m. The default is the look as it has been (~1.5 million triangles). `?lawn=a` / `?lawn=b`
- *  are lighter cuts to compare (Dec 9 2026, load time): not live until the owner picks one. */
-export const COVER_SPLIT = { edge: 4, sag: 0.012, min: 1.2 };
-const LAWN_OPTIONS = { a: { edge: 8, sag: 0.02, min: 2 }, b: { edge: 16, sag: 0.04, min: 3 } };
+ *  sags more than `sag` m under the ground and is longer than `min` m. Dec 9 2026 the owner picked option B (from the before/after shots): ~93% fewer
+ *  cover triangles, the city build ~35% shorter, ~150 MB less memory. `?lawn=now` is the old fine cut (~1.5 million triangles), `?lawn=a` the middle one. */
+export const COVER_SPLIT = { edge: 16, sag: 0.04, min: 3 };
+const LAWN_OPTIONS = { now: { edge: 4, sag: 0.012, min: 1.2 }, a: { edge: 8, sag: 0.02, min: 2 } };
 try { const o = LAWN_OPTIONS[new URLSearchParams(globalThis.location?.search || '').get('lawn')]; if (o) Object.assign(COVER_SPLIT, o); } catch {}
 const SAG_AT = [[1 / 3, 1 / 3, 1 / 3], [0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5]];   // where drapedPolygon measures the sag (barycentric weights)
 function* drapedPolygon(pts, ground, z, into, onRoad, due) {

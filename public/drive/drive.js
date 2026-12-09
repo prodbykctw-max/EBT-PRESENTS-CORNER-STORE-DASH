@@ -8,6 +8,7 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/meshopt_decoder.module.js';
 import { buildCitySteps, makeGround, toV3, rayTargets, setBackHero } from './city.js';
 import { pace } from './steps.js';
+import { PHONE_LIGHT_ON, PHONE_LIGHT } from './phone.js';
 import { useBakedSetback } from './setback.js';
 import { LEVEL, standOn } from './levels.js';
 import { CUT } from './roads.js';
@@ -167,7 +168,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   }) : null;
   // the realistic look's animals (animals.js: the stray dogs and the pigeons, from animals/): same rule again (nothing is requested before the realistic look has loaded; a failure or a
   // late load costs only the new animals: the props.glb dogs and birds are drawn). ?animals=none keeps the old ones (QA).
-  const animalsOff = /^(none|0|off|false|no)$/i.test(new URLSearchParams(location.search).get('animals') || '');
+  const animalsOff = /^(none|0|off|false|no)$/i.test(new URLSearchParams(location.search).get('animals') || '') || (PHONE_LIGHT_ON && !PHONE_LIGHT.realAnimals);   // (phones: the older dogs and birds, phone.js)
   const animalsReady = realReady && !animalsOff ? realReady.then(async (pack) => {
     if (!pack) return null;
     await coreLanded;
