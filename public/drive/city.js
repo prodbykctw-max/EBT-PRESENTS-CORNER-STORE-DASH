@@ -5,7 +5,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { LEVEL } from './levels.js';
 import { buildStreetsSteps } from './roads.js';
-import { widenSidewalksSteps, SIDEWALK } from './setback.js';
+import { widenSidewalksSteps, SIDEWALK, bakedSetback } from './setback.js';
 import { buildTerrain, buildCoverSteps, buildContactShadows, buildStreetscapeSteps, buildGrass, pointInPoly } from './landscape.js';
 import { drain, slicer } from './steps.js';
 export { pointInPoly };
@@ -64,6 +64,9 @@ const hash = (n) => { n = (n ^ 61) ^ (n >>> 16); n = Math.imul(n, 9); n ^= n >>>
 // Hero row footprint in world coords (row frame x∈[-35,21], y∈[-4,12], rotated 180° → world).
 export const HERO_BOX = { x0: -21, x1: 35, y0: -12, y1: 4 };
 const inHero = (x, y) => x > HERO_BOX.x0 - 4 && x < HERO_BOX.x1 + 4 && y > HERO_BOX.y0 - 6 && y < HERO_BOX.y1 + 2;
+/** the buildings the wide sidewalks leave alone (the hand-built row stands there: setBackHero moves that), and what of this the baked set-back depends on */
+export const heroSetbackSkip = (b) => { let cx = 0, cy = 0; for (const [x, y] of b.pts) { cx += x; cy += y; } return inHero(cx / b.pts.length, cy / b.pts.length); };
+export const SETBACK_EXTRA = heroSetbackSkip.toString() + inHero.toString() + JSON.stringify(HERO_BOX);
 
 /** Wide sidewalks at the corner store (setback.js is the same job for the OSM buildings): the hand-built row (hero.glb) stood with its front wall (y = HERO_BOX.y1) 0.7 m from the
  *  curb, a facade on the curb: it is moved straight back (along -y) until the narrowest part of the walk, curb back to front wall, is `T` metres. Everything of the row moves
@@ -288,7 +291,7 @@ export function buildCity(W, tex, ground, route, props, trees) {
 export function* buildCitySteps(W, tex, ground, route, props, trees) {
   // wide sidewalks (setback.js): every drawn building is set back from the curbs BEFORE anything reads W.buildings (the walls and roofs below, the walls and footprints the
   // runner and the crowd are kept out of, the contact shadows, the "is this spot free" grid): the street is not touched. (Idempotent: a second build finds nothing left to move.)
-  const sidewalks = yield* widenSidewalksSteps(W, route, { skip: (b) => { let cx = 0, cy = 0; for (const [x, y] of b.pts) { cx += x; cy += y; } return inHero(cx / b.pts.length, cy / b.pts.length); } });
+  const sidewalks = bakedSetback(W, SETBACK_EXTRA) || (yield* widenSidewalksSteps(W, route, { skip: heroSetbackSkip }));   // (setback.json when it was made from this world: setback.js bakedSetback)
   const b = buildBuildings(W, tex, ground); yield 'buildings';
   const streets = yield* buildStreetsSteps(W, ground, route, tex); yield 'streets';
   const outside = footprintIndex(W);

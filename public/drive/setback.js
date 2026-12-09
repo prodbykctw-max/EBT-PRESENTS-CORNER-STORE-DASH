@@ -172,3 +172,28 @@ export function* widenSidewalksSteps(W, route, { T = SIDEWALK.W, skip = null } =
   W.buildings.push(...extra);
   return stats;
 }
+
+// ------------------------------------------------------------------ the set-back worked out ahead of time (Dec 9 2026, load time)
+// The result depends only on world.json, SIDEWALK, this file's code and the hand-built row city.js skips, so tools-walk/bake_setback.mjs writes it to
+// setback.json (the buildings after the set-back, and the stats); drive.js fetches it with world.json and hands it over here. buildCitySteps uses it when
+// setbackKey() of the world it is given matches the file's (else it works the set-back out as before: same result, ~0.5 s of a laptop's time, 2 s of a phone's).
+// tests/worker.test.mjs runs the tool's --check, which works it out again in node and fails if the file differs.
+let BAKED = null;
+export const setbackUsed = { file: 0, worked: 0 };   // (tests: how many builds took the file / worked it out)
+export function useBakedSetback(d) { BAKED = d && d.key && Array.isArray(d.buildings) ? d : null; }
+export function setbackKey(W, extra = '') {
+  const s = JSON.stringify(W) + '|' + JSON.stringify(SIDEWALK) + '|' + CELL + '|' + CURBED + '|' + extra + '|' +
+    [widenSidewalksSteps, makeCorridors, corridors, ringDepth, tidy, moveWhole, capsuleRing, nearestOnSeg, signedArea, key].map((f) => f.toString()).join('\n');
+  let h1 = 0x811c9dc5, h2 = 0x01000193 ^ s.length;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 0x01000193); h2 = Math.imul(h2 ^ c, 0x5bd1e995); }
+  return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+}
+/** if setback.json was made from this world (and code): W.buildings becomes its buildings and the stats are returned; else null */
+export function bakedSetback(W, extra = '') {
+  if (!BAKED) { setbackUsed.worked++; return null; }
+  let k; try { k = setbackKey(W, extra); } catch { return null; }
+  if (k !== BAKED.key) { setbackUsed.worked++; return null; }
+  setbackUsed.file++;
+  W.buildings = structuredClone(BAKED.buildings);   // (a fresh copy every build: a restart builds again from the same file)
+  return structuredClone(BAKED.stats);
+}

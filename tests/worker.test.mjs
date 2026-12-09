@@ -315,3 +315,11 @@ test('store lampvis.json is current and decodes to the computed shadows', () => 
   assert.deepEqual([f.w, f.h], [e.w, e.h]);
   assert.ok(Buffer.from(f.b64, 'base64').equals(Buffer.from(lampBytes(e.field, e.mw, e.mh, e.bw, e.bh, e.LAMP))));
 });
+
+// the wide sidewalks worked out ahead of time (public/drive/setback.json) must be what setback.js works out now from world.json (a stale file is never
+// used, the drive just works it out again, slower): node tools-walk/bake_setback.mjs rewrites it
+import { execFileSync } from 'node:child_process';
+test('drive setback.json is current', () => {
+  const out = execFileSync(process.execPath, [new URL('../tools-walk/bake_setback.mjs', import.meta.url).pathname, '--check'], { encoding: 'utf8' });
+  assert.match(out, /setback.json is current/);
+});

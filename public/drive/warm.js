@@ -16,7 +16,7 @@ const BASE = new URL('./', import.meta.url);
 
 // Two groups. The first is what building the city needs; the second (LATER) is only needed once it is built, so it is asked for once the first group has landed and
 // downloads while the city builds (drive.js awaits the car and the character just before the world is made).
-const CORE = ['drive.css', 'world.json', 'hero.glb', 'props.glb', 'trees.glb',
+const CORE = ['drive.css', 'world.json', 'setback.json', 'hero.glb', 'props.glb', 'trees.glb',
   'tex/asphalt_diff.webp', 'tex/asphalt_nor.webp', 'tex/grass_diff.webp', 'tex/grass_nor.webp', 'tex/bark.webp', 'tex/bark_nor.webp', 'tex/leaves.webp', 'tex/grass_tuft.webp'];
 const SFX = ['engine_on.wav', 'engine_off.wav', 'squeal_loop.wav', 'screech.mp3', 'horn.mp3', 'horn_far.mp3', 'coin.mp3', 'crash_metal_1.mp3', 'crash_metal_2.mp3', 'crash_metal_3.mp3', 'crash_glass.mp3'].map((f) => 'sfx/' + f);
 // the realistic look (the default; ?look=comic never loads any of it)

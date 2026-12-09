@@ -8,6 +8,7 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/meshopt_decoder.module.js';
 import { buildCitySteps, makeGround, toV3, rayTargets, setBackHero } from './city.js';
 import { pace } from './steps.js';
+import { useBakedSetback } from './setback.js';
 import { LEVEL, standOn } from './levels.js';
 import { CUT } from './roads.js';
 import { TopSurface } from './surface.js';
@@ -87,6 +88,7 @@ const cancelFrame = QA ? clearTimeout : cancelAnimationFrame;
 // A drive that ends in RESTART (pause menu) or BUSTED is answered by the host starting the drive again in the same page; that start is a retry, which goes
 // straight to the chase (the city flyover is the opening of a new game only). Set by finish(), read and cleared by the next startDrive.
 let retryNext = false;
+const NOOP = () => {};   // (finish(): what the finished drive's renderer is left holding)
 // the opening flyover (see "the opening flyover" below): ?qa and ?bot start on foot at once as always; ?qa&fly asks for it, ?nofly never plays it
 const FLY_QS = new URLSearchParams(location.search);
 
@@ -101,6 +103,7 @@ export function prepareDrive(opts = {}) {
   P.ready = new Promise((ok) => { P.onReady = ok; });
   P.done = startDrive({ ...opts, prepared: P });
   P.done.catch(() => { P.failed = true; try { P.dispose?.(); } catch {} P.onReady(false); });
+  P.pace = (ms) => { pace.ms = ms; };   // (the host: how long each piece of the background build may run, see steps.js)
   P.start = (o = {}) => { P.instant = P.state === 'ready' && !P.failed; P.begin?.(o); open(); return { instant: P.instant }; };
   return P;
 }
@@ -111,9 +114,9 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   const RETRY = retryNext; retryNext = false;
   // a prepared drive is frozen until START DRIVE is tapped (PREP.started); while it builds it gives the page a turn between its parts (`if (frozen()) await macrotask()`), and `slice()` does the same inside a long loop every ~8 ms
   const frozen = () => !!PREP && !PREP.started;
-  pace.slow = !!PREP;   // (steps.js: only a prepared drive that has not been started gives the page turns; START DRIVE, or any normal start, builds back to back)
+  pace.ms = 8; pace.slow = !!PREP;   // (steps.js: only a prepared drive that has not been started gives the page turns; START DRIVE, or any normal start, builds back to back)
   let sliceAt = performance.now();
-  const slice = () => { if (!frozen() || performance.now() - sliceAt < 8) return null; return macrotask().then(() => { sliceAt = performance.now(); }); };
+  const slice = () => { if (!frozen() || performance.now() - sliceAt < pace.ms) return null; return macrotask().then(() => { sliceAt = performance.now(); }); };
   const host = { onDone, onProgress };   // (a prepared drive gets the real ones at START)
   WIND.value = 0;   // the tree canopies' sway clock starts from the same place on every start (a restart is exactly a fresh start)
   // which look: the realistic look (the default) or the comic ink look (?look=comic, or startDrive({ look: 'comic' })); mode.js
@@ -183,7 +186,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
     const s = document.createElement('script'); s.src = new URL('vendor/gsap.min.js', BASE).href;
     s.onload = () => ok(window.gsap || null); s.onerror = () => ok(null); document.head.appendChild(s);
   });
-  const [W, hero, props, trees, weather, gsapLib, realPack] = await Promise.all([
+  const [W, hero, props, trees, weather, gsapLib, realPack, setbackFile] = await Promise.all([
     fetch(new URL('world.json', BASE)).then((r) => r.json()),
     loader.loadAsync(new URL('hero.glb', BASE).href),
     loader.loadAsync(new URL('props.glb', BASE).href),
@@ -191,7 +194,9 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
     (() => { const p = preWeather || fetchWeather(); preWeather = null; return p; })(),   // (the one asked for on the title screen, if there is one)
     gsapReady,
     realReady,
+    fetch(new URL('setback.json', BASE)).then((r) => (r.ok ? r.json() : null)).catch(() => null),   // the wide sidewalks worked out ahead of time (optional: setback.js bakedSetback)
   ]);
+  useBakedSetback(setbackFile);
   mk('downloaded'); coreOpen();
   if (frozen()) await macrotask();
   // the car and the character are not needed to BUILD the city, so the city starts building without waiting for them: warm.js downloads them after the files the city needs
@@ -231,8 +236,10 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
     }`);
   renderer.toneMapping = RL ? THREE.NeutralToneMapping : THREE.CustomToneMapping; renderer.toneMappingExposure = 1.0;   // (the realistic look tone-maps with three's Neutral map in its own final pass: real-post.js)
   root.prepend(renderer.domElement);
+  let onPrepLost = null;   // (removed again in finish(): a listener left on the canvas would hold the whole finished drive)
   if (PREP) {   // a prepared drive that loses its GL context (or fails) before START is dropped, and the host builds a fresh one on the tap as it always did
-    renderer.domElement.addEventListener('webglcontextlost', (e) => { if (frozen()) { e.preventDefault(); PREP.failed = true; PREP.onReady(false); } });
+    onPrepLost = (e) => { if (frozen()) { e.preventDefault(); PREP.failed = true; PREP.onReady(false); } };
+    renderer.domElement.addEventListener('webglcontextlost', onPrepLost);
     PREP.dispose = () => { try { renderer.dispose(); renderer.forceContextLoss(); } catch {} root.remove(); };
   }
   const scene = new THREE.Scene();
@@ -1712,7 +1719,22 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
     removeEventListener('orientationchange', onTurn); window.visualViewport?.removeEventListener('resize', resize);   // (a restart builds the whole drive again: nothing of the last one stays hooked to the page)
     const veil = document.createElement('div'); veil.className = 'drive-veil'; root.appendChild(veil);
     const done = () => {
+      // Let the page forget the whole drive (Dec 9 2026: the store run crashed phones). Every material and geometry the renderer drew carries a
+      // 'dispose' listener that holds the renderer, and three.js keeps the last InstancedMesh it raycast (module-level, never cleared) with its
+      // material: through that one material the whole finished drive (~180 MB of city geometry, the renderer's lists) stayed in memory under the
+      // store, and window.__drive held the rest. Disposing each one fires its listener, which removes it; then nothing outside reaches the drive.
+      const geos = new Set(), mats = new Set();
+      scene.traverse((o) => { if (o.geometry) geos.add(o.geometry); const m = o.material; if (m) for (const x of Array.isArray(m) ? m : [m]) mats.add(x); });
+      for (const g of geos) { try { g.dispose(); } catch {} }
+      for (const m of mats) { try { m.dispose(); } catch {} }
+      geos.clear(); mats.clear();
+      if (onPrepLost) renderer.domElement.removeEventListener('webglcontextlost', onPrepLost);   // (before the context is let go: it would fire)
       renderer.dispose(); renderer.forceContextLoss();   // hand the GPU memory back now, not whenever the page gets round to it
+      // three.js's own shared textures (its lighting look-up table) keep a 'dispose' listener from every renderer that used them, for the life of
+      // the page, and through it this renderer and its canvas. Take the canvas out of the drive's root (else canvas -> root -> the root's event
+      // listeners -> everything the drive built), and drop cars.js's shadow-proxy wrapper on the renderer (it holds the proxy meshes).
+      renderer.domElement.remove(); renderer.shadowMap.render = NOOP;   // (a function made out here: one made in done() would hold done()'s scope)
+      if (window.__drive === api) window.__drive = null;   // (the test hook would hold the drive too; the next drive sets its own)
       root.remove(); host.onDone({ ...result });
     };
     if (G) G.to(veil, { opacity: 1, duration: SCREEN_FADE, ease: 'power1.inOut', onComplete: done });

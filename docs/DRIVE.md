@@ -991,6 +991,17 @@ How long START DRIVE takes to reach the first frame, and what was done about it 
   Still costly and not splittable: GL-bound steps (PMREM sky, render targets, texture uploads, shader compile, the first frame) are one long task each; on software WebGL they are seconds, on a phone GPU far less.
   Tools: `tools-load/prebuild.mjs` (tap to first drive frame, cases a/b/c/d, long tasks, rAF gaps, heap), `prepprof.mjs`, `chunks.mjs` (longest CPU chunk per builder), `prerandom.mjs`, `prepflow.mjs`.
 
+- **Memory after the drive (Dec 9 2026).** Phones reloaded the page when the store started (iOS Safari does that when a tab runs out of memory). A heap snapshot
+  after the drive showed the whole finished drive (~250 MB of city geometry and the renderer's lists) still in memory under the store: three.js keeps, for the
+  life of the page, the last InstancedMesh it raycast (with its material) and its own lighting look-up texture, and each holds a 'dispose' listener of the
+  renderer that drew it; through the renderer, its canvas, the drive's root element and that element's event listeners, everything the drive built stayed
+  reachable, and window.__drive held it too. Every RESTART or BUSTED added one more drive (measured: heap 610 MB at the store after two restarts, browser
+  renderer process 1.2 GB). `finish()` now disposes every geometry and material (each one's listener removes itself), removes the prepared drive's
+  contextlost listener, takes the canvas out of the root, replaces cars.js's shadow-proxy wrapper with a shared no-op and clears window.__drive: heap at
+  the store 56 MB, with or without restarts. The store's own `structure.builder` (~40 MB of source arrays) is dropped once its meshes are made.
+- **Background build sooner (Dec 9 2026).** The prepared drive starts once the title card has assembled (was 3 s after), or at once when the player taps
+  through to the drive's how-to-play; on that still screen it builds in 40 ms pieces instead of 8 (`P.pace` / `pace.ms`). The wide sidewalks' set-back
+  (`setback.js`, ~0.5 s of a laptop, ~2 s of a phone) is read from `setback.json` (tools-walk/bake_setback.mjs) when its key matches the fetched world.
 - **City build CPU (Dec 3 2026).** Profiling the build in node (`tools-load/cityhash.mjs` with `--cpu-prof`) put a third of it in `drapedPolygon` (landscape.js): the parks and
   lawns are ~1.5 million triangles, and every triangle made small arrays (the sag weights, the winding list, destructuring) and pushed into JS arrays of doubles that were
   copied to float32 at the end (~100 MB of heap). It now writes straight into growing float32 lists (`F32List`, the same rounding), reuses the corners' ground heights,
