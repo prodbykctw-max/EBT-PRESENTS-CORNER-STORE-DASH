@@ -2773,6 +2773,10 @@ function store3dGuard(){   // until the returned function is called: calls to Ma
   var g=function(){ var st=(new Error().stack||"").split("\n").slice(2).join("\n"); return /\/(store3d|drive)\//.test(st)? iso() : real.call(Math); };
   Math.random=g; return function(){ if(Math.random===g) Math.random=real; };
 }
+/* Parked: the drive's arrival shot (~4.5 s, the camera swinging down to the store, then the fade) and the store's how-to-play are time the player
+   spends looking, so the 3D store starts building the moment the car is in the space (Dec 9 2026: "lightning fast"). By the time START RUN can
+   be tapped it is usually ready. (The drive is still running: store3d.js's random guard leaves the drive's own draws on the shared stream.) */
+window.addEventListener("drive:parked",function(){ if(store3dWanted() && (!S3.state || S3.state==="fetching")) buildStore3D(0); });
 function buildStore3D(delay){   // the build (geometry, textures, the people, shaders): during the store how-to-play
   fetchStore3D(); if(S3.state!=="fetching") return;
   S3.state="waiting";
@@ -2793,8 +2797,12 @@ function buildStore3D(delay){   // the build (geometry, textures, the people, sh
         // mesh and texture is on the GPU before START
         var vw=window.innerWidth||390, vh=window.innerHeight||780;
         st.setView({scale:fitScale,tx:(vw-IW*fitScale)/2,ty:(vh-IH*fitScale)/2}); S3.ms.built=performance.now();
-        // every shader compiled before the run (in parallel where the browser can), then one hidden frame
-        return (st.renderer.compileAsync? st.renderer.compileAsync(st.scene,st.camera) : Promise.resolve()).then(function(){
+        // every shader compiled before the run (in parallel where the browser can), then one hidden frame. These put the store on the GPU, so
+        // when the build started under the drive's arrival shot they wait for the drive to be gone (it hands its GPU memory back as it ends):
+        // the phone never holds both scenes on the GPU at once
+        var driveGone=new Promise(function(ok){ (function chk(){ if(!window.__drive || S3.state!=="building") ok(); else setTimeout(chk,100); })(); });
+        return driveGone.then(function(){ if(S3.state!=="building") return;
+          return (st.renderer.compileAsync? st.renderer.compileAsync(st.scene,st.camera) : Promise.resolve()); }).then(function(){
           if(S3.state!=="building") return;
           S3.ms.compiled=performance.now(); st.render(0,MOTION,0);
           S3.st=st; S3.state="ready"; S3.ms.ready=performance.now();
