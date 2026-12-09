@@ -2774,10 +2774,11 @@ function store3dGuard(){   // until the returned function is called: calls to Ma
   var g=function(){ var st=(new Error().stack||"").split("\n").slice(2).join("\n"); return /\/(store3d|drive)\//.test(st)? iso() : real.call(Math); };
   Math.random=g; return function(){ if(Math.random===g) Math.random=real; };
 }
-/* Parked: the drive's arrival shot (~4.5 s, the camera swinging down to the store, then the fade) and the store's how-to-play are time the player
-   spends looking, so the 3D store starts building the moment the car is in the space (Dec 9 2026: "lightning fast"). By the time START RUN can
-   be tapped it is usually ready. (The drive is still running: store3d.js's random guard leaves the drive's own draws on the shared stream.) */
-window.addEventListener("drive:parked",function(){ if(store3dWanted() && (!S3.state || S3.state==="fetching")) buildStore3D(0); });
+/* Arrived: once the drive's arrival camera has swung down to the storefronts it holds still for ~1.5 s, then the drive fades out; that and the
+   store's how-to-play are time the player spends looking, so the 3D store starts building then (Dec 9 2026: "lightning fast") and is usually
+   ready when START RUN can be tapped. Not at the park itself: the build's longest pieces (up to ~1 s on a phone) would stutter the camera swing.
+   (The drive is still running: store3d.js's random guard leaves the drive's own draws on the shared stream.) */
+window.addEventListener("drive:arrived",function(){ if(store3dWanted() && (!S3.state || S3.state==="fetching")) buildStore3D(0); });
 function buildStore3D(delay){   // the build (geometry, textures, the people, shaders): during the store how-to-play
   fetchStore3D(); if(S3.state!=="fetching") return;
   S3.state="waiting";
