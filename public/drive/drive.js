@@ -633,6 +633,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   const parkEntry = {};
   let cutOn = false, cutPlaced = false, cutEl = null;
   const inSpot = (s, d) => Math.abs(s - spot.s) < SPOT.len / 2 && Math.abs(d - spot.d) < spotW / 2;
+  let arrivedSaid = false;
   function park(entered = false) {
     state = 'parked';
     if (entered) {
@@ -649,7 +650,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
     // then the race result, while the camera swings down to the store (the hint line is cleared while parked, so it's the big message)
     if (result.bully) setTimeout(() => { if (root.isConnected) flash(result.bully.caughtUp ? 'HE’S RIGHT BEHIND YOU!' : `${result.bully.lead.toFixed(1)}s AHEAD`, 2200); }, 1300);
     audio.chime(); endT = 0; haptic(HAP.parked);
-    try { window.dispatchEvent(new Event('drive:parked')); } catch {}   // (the store page starts building the 3D store under the arrival shot: csd.js)
+    arrivedSaid = false;
   }
 
   // ---------- BUSTED: hit a police car and the run is over ----------
@@ -1510,6 +1511,9 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
         x = Math.max(0, Math.min(1, x));
         cutEl.style.opacity = String(x * x * (3 - 2 * x));
       }
+      // the camera has finished its swing down to the storefronts and holds still: the store page starts building the 3D store now (csd.js), so
+      // it is usually ready when the how-to-play comes up. Not earlier: the build's longest pieces (up to ~1 s on a phone) would stutter the swing
+      if (!arrivedSaid && (cutOn ? endT - CUT_T : endT) >= 2.4) { arrivedSaid = true; try { window.dispatchEvent(new Event('drive:arrived')); } catch {} }
       if (endT > 4.2) { finish(); return; } // 2.4 s camera swing + a beat on the storefronts
     }
 
