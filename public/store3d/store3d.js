@@ -41,7 +41,13 @@ let SYNC = false;
 const off = (p) => { SYNC = false; return p; };
 function guardRandom() {
   const real = Math.random;
-  const g = function () { if (SYNC) return isoRandom(); const st = (new Error().stack || '').split('\n').slice(2).join('\n'); return OURS.test(st) ? isoRandom() : real.call(Math); };
+  // (while a drive is still on screen, the store is being built under its arrival shot: the drive's own draws (its traffic) must keep the shared
+  //  stream, so then only a call with store code on its stack is the store's. With no drive running, the test is the one it always was.)
+  const g = function () {
+    if (SYNC) return isoRandom();
+    const st = (new Error().stack || '').split('\n').slice(2).join('\n');
+    return (window.__drive ? /\/store3d\//.test(st) : OURS.test(st)) ? isoRandom() : real.call(Math);
+  };
   Math.random = g; return () => { if (Math.random === g) Math.random = real; };
 }
 function withoutRandom(fn) { const real = Math.random; Math.random = isoRandom; try { return fn(); } finally { Math.random = real; } }

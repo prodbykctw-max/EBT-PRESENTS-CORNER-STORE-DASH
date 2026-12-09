@@ -649,6 +649,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
     // then the race result, while the camera swings down to the store (the hint line is cleared while parked, so it's the big message)
     if (result.bully) setTimeout(() => { if (root.isConnected) flash(result.bully.caughtUp ? 'HE’S RIGHT BEHIND YOU!' : `${result.bully.lead.toFixed(1)}s AHEAD`, 2200); }, 1300);
     audio.chime(); endT = 0; haptic(HAP.parked);
+    try { window.dispatchEvent(new Event('drive:parked')); } catch {}   // (the store page starts building the 3D store under the arrival shot: csd.js)
   }
 
   // ---------- BUSTED: hit a police car and the run is over ----------
