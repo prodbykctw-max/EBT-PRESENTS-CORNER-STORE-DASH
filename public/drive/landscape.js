@@ -310,10 +310,15 @@ export function* buildStreetscapeSteps(W, ground, route, streets, props, isFree,
   const put = { tree_round: [], tree_upright: [], lamp: [], signal: [], bench: [], bin: [], hydrant: [], shelter: [] };
   const onRoad = (x, y) => !!streets.index.covering(x, y, null, 0.6);
   // nothing gets planted under an elevated freeway deck
-  const underDeck = (x, y) => streets.freeway.decks.some(([ax, ay, bx, by, r]) => {
-    const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
-    return Math.hypot(x - ax - t * dx, y - ay - t * dy) < r;
-  });
+  const underDeck = (x, y) => {   // (an index loop: the same test as .some() with destructuring, which was most of this function's time)
+    const decks = streets.freeway.decks;
+    for (let i = 0; i < decks.length; i++) {
+      const d = decks[i], ax = d[0], ay = d[1], bx = d[2], by = d[3], r = d[4];
+      const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      if (Math.hypot(x - ax - t * dx, y - ay - t * dy) < r) return true;
+    }
+    return false;
+  };
   const add = (type, x, y, yaw, color = 0xffffff, scale = 1) => {
     if (!isFree(x, y) || underDeck(x, y)) return false;
     put[type].push([x, y, yaw, color, scale]); return true;

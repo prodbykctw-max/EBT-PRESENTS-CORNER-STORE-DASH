@@ -1287,14 +1287,24 @@ function beginPrepare(m, mount){
   P.done.catch(function(e){ console.warn("prepared drive failed:", e); });
   return P;
 }
+var PREP_M=null;   // drive.js once it has loaded (prefetchDrive)
 function schedulePrepare(m){
   if(noPrep()) return;
+  PREP_M=m;
   (function tick(){
     if(PREP || prepUsed || S.mode==="drive") return;
-    // after the title has settled (its assembly and the painted layers' fly-in, ~3 s); not while the tab is hidden
-    if(document.hidden || !titleAt || !TITLE.done || performance.now()-titleAt<3000){ setTimeout(tick,300); return; }
+    // as soon as the title card has assembled (Dec 9 2026: was 3 s after that; every second counts on a phone), or at once if the player has already
+    // tapped through to the drive's how-to-play (prepOnHow); not while the tab is hidden
+    if(document.hidden || !titleAt || !TITLE.done || performance.now()-titleAt<300){ setTimeout(tick,200); return; }
     beginPrepare(m);
   })();
+}
+/* The drive's how-to-play is a still screen: once its glide-in is over (~0.7 s), the prepared build may take longer turns between frames (40 ms
+   instead of 8: steps.js pace.ms), about 1.6x as much building a second, with nothing on screen to stutter. */
+function prepOnHow(){
+  if(noPrep() || prepUsed || !PREP_M) return;
+  var P=PREP || beginPrepare(PREP_M);
+  setTimeout(function(){ var o=el("ovDriveHow"); if(P===PREP && !prepUsed && o && o.classList.contains("on") && P.pace) P.pace(40); }, 700);
 }
 function startPrepared(){
   var P=PREP, tried=false;
@@ -2343,7 +2353,7 @@ function init(){
   setTimeout(fit,300); setTimeout(fit,1000);
   // TAP TO START -> the drive's how-to-play -> START DRIVE -> the drive -> at the store, the store's how-to-play
   // -> START RUN -> the run. With no drive (opened from disk, ?nodrive) it goes straight to the store's.
-  el("btnTitle").addEventListener("click",function(){ if(TITLE.skipped){ TITLE.skipped=false; return; } if(!TITLE.done) return; titleIdleOff(); hide("ovTitle"); if(driveAvailable()){ storeView(false); show("ovDriveHow",0,el("btnTitle")); } else showStoreHow(null,el("btnTitle")); });
+  el("btnTitle").addEventListener("click",function(){ if(TITLE.skipped){ TITLE.skipped=false; return; } if(!TITLE.done) return; titleIdleOff(); hide("ovTitle"); if(driveAvailable()){ storeView(false); show("ovDriveHow",0,el("btnTitle")); prepOnHow(); } else showStoreHow(null,el("btnTitle")); });
   el("btnDrive").addEventListener("click",function(){ sfx.start(); startWithDrive(); });
   el("btnStart").addEventListener("click",function(){ if(store3dPending()) return; sfx.start(); startStoreRun(); });   // (the button waits for the 3D store, store3dGate)
   springButtons();

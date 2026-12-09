@@ -151,6 +151,7 @@ export class Store3D {
       let t = performance.now(); const bf = (z) => S.builder.bufFor(z), pause = async () => { if (performance.now() - t > 30) { await yieldNow(); t = performance.now(); } };   // (no SYNC here: the caller sets it when it resumes)
       for (let i = 0; i < S.stock.list.length; i += 24) { S.stock.emit(bf, i, i + 24); await off(pause()); SYNC = true; }
       { const grp = await off(S.builder.finishAsync(pause)); SYNC = true; S.root.add(grp); }
+      S.builder = null;   // (its source arrays, ~40 MB, are in the merged meshes now: nothing reads them again)
     }
     lap(TM, 'stock'); this.scene.add(S.root); this.root = S.root;
     // lights: the sky/ground fill and one key light whose shadow map covers the whole store and is drawn once

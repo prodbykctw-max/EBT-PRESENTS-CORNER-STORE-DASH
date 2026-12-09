@@ -19,6 +19,8 @@ const [hero, props, trees] = await Promise.all(['hero.glb', 'props.glb', 'trees.
 import { createHash } from 'node:crypto';
 const { pace } = await import(file('steps.js').href); pace.slow = false;
 const city = await import(file('city.js').href), { RouteFrame } = await import(file('runner.js').href);
+// BAKED=1: hand the city build setback.json, as drive.js does (the hash must not change)
+if (process.env.BAKED) (await import(file('setback.js').href)).useBakedSetback(JSON.parse(fs.readFileSync(file('setback.json'))));
 const W = JSON.parse(fs.readFileSync(file('world.json')));
 const runs = +(process.argv[2] || 3); let draws = 0; const real = Math.random; Math.random = () => { draws++; return real(); };
 const times = [], hashes = [];
@@ -45,4 +47,5 @@ for (let r = 0; r < runs; r++) {
   });
   hashes.push(h.digest('hex').slice(0, 16)); if (r === 0) console.log(JSON.stringify({ meshes, verts }));
 }
+console.log('setback', JSON.stringify((await import(file('setback.js').href)).setbackUsed));
 console.log(JSON.stringify({ hashes, draws, ms: times }));   // (each run in one process continues landscape.js's own scatter seed, so run 2 differs from run 1: compare run by run)
