@@ -51,7 +51,12 @@ function guardRandom() {
   Math.random = g; return () => { if (Math.random === g) Math.random = real; };
 }
 function withoutRandom(fn) { const real = Math.random; Math.random = isoRandom; try { return fn(); } finally { Math.random = real; } }
-const yieldNow = () => { SYNC = false; return new Promise((r) => setTimeout(r, 0)); };
+// HOLD (Dec 10 2026): the host's "not now" (csd.js: the store started building on the title and the drive is on screen). Every yield waits it out, 150 ms at a time,
+// so the build never takes a turn from the drive; null = never held
+let HOLD = null;
+const held = () => { try { return !!(HOLD && HOLD()); } catch { return false; } };
+const waitHold = () => (held() ? new Promise((r) => { const k = () => (held() ? setTimeout(k, 150) : r()); setTimeout(k, 150); }) : undefined);
+const yieldNow = () => { SYNC = false; return new Promise((r) => setTimeout(r, 0)).then(waitHold); };
 const lap = (o, k) => { const t = performance.now(); o[k] = Math.round(t - (o._t || t)); o._t = t; };   // how long each build step held the page (init().timings)   // init() gives the page back between its big steps (the how-to-play stays responsive)
 const KEY_DIR = new THREE.Vector3(-0.3, 1.0, -0.45).normalize();         // toward the key light: high up like the ceiling lights, a little north-west so shadows are shorter than before but clearly there (Nov 23 2026, owner: overhead light with real shadows; was -0.42, 1.0, -0.62: long diagonal shadows)
 
@@ -86,7 +91,8 @@ const ITEM_MODELS = {
 const SIGN_TILT = { k: 0.006, crooked: -1, crookedBy: 0 };   // Dec 2 2026: the boards hang nearly level (the owner: 'fix the signs'; was k 0.022 with sign 3 crooked by -0.045)
 const signTilt = (i) => (i === SIGN_TILT.crooked ? SIGN_TILT.crookedBy : (T.hash(i, 1, 53) - 0.5) * 2 * SIGN_TILT.k);
 export class Store3D {
-  constructor(canvas, { layout, base = new URL('../drive/', import.meta.url).href, mobile = false, pixelRatio, look = STORE_LOOK, lampVis = null } = {}) {
+  constructor(canvas, { layout, base = new URL('../drive/', import.meta.url).href, mobile = false, pixelRatio, look = STORE_LOOK, lampVis = null, hold = null } = {}) {
+    HOLD = hold;
     this.lampVisFile = lampVis;   // lampvis.json (optional: see bakeLampShadows)
     this._unguard = guardRandom();   // until init() is over (see guardRandom)
     try { SYNC = true; this._make(canvas, { layout, base, mobile, pixelRatio, look }); } catch (e) { this._unguard(); throw e; } finally { SYNC = false; }
