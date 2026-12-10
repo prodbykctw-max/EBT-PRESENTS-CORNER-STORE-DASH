@@ -987,6 +987,7 @@ function titleAssemble(){
   TITLE.done=false; TITLE.skipped=false;
   // the dimmed store is on at once under the black loader (so it never shows undimmed); the pieces wait
   o._leaving=false; o.classList.remove("ready"); o.classList.add("on"); GS.killTweensOf(o); GS.set(o,{opacity:1,pointerEvents:"auto"});
+  if(driveAvailable() && !noPrep()) TitleScene.signWait();   // the sign says CORNER STORE until the drive and the store are loaded behind the title (titleReady)
   TitleScene.start({intro:true,assemble:true,sprites:{player:playerImg,bully:bullyImg}});   // the painted street behind the card (titlescene.js); assemble: the store sign starts flashing when this assembly ends (finish -> signGo)
   ld.style.color="transparent";   // the black plate still fades off over the street, but its LOADING… word is gone at once (it showed faintly over the sky)
   GS.set([card],{opacity:0,scale:0.15,rotation:-5}); GS.set([eye,dash,btn,cr],{opacity:0}); GS.set(letters,{opacity:0});
@@ -1285,6 +1286,7 @@ function beginPrepare(m, mount){
   if(!mount){ mount=document.createElement("div"); mount.style.visibility="hidden"; document.body.appendChild(mount); }   // an empty box; the drive's own screen is position:fixed (hidden until START)
   var P=PREP=m.prepareDrive({ mount: mount }); P.mount=mount;
   P.done.catch(function(e){ console.warn("prepared drive failed:", e); });
+  P.ready.then(function(){ LOADED.drive=true; storeEarly(); titleReady(); });   // (ready(false) when it failed: the tap builds it the old way; the sign must not wait for it)
   return P;
 }
 var PREP_M=null;   // drive.js once it has loaded (prefetchDrive)
@@ -1380,8 +1382,21 @@ function bullyEnters(){
 // Only network: nothing is parsed or built, so the drive starts exactly as before. (Docs: docs/DRIVE.md "Loading".)
 function prefetchDrive(){ if(driveAvailable()) setTimeout(function(){
   // the code first (its ~30 small files would queue behind 8 MB of data otherwise), then the data
-  import(DRIVE_URL).then(function(m){ if(m.warmDrive) m.warmDrive(); if(m.prepareDrive) schedulePrepare(m); }).catch(function(){});
+  import(DRIVE_URL).then(function(m){ if(m.warmDrive) m.warmDrive(); if(m.prepareDrive) schedulePrepare(m); else { LOADED.drive=true; titleReady(); } })
+    .catch(function(){ LOADED.drive=true; storeEarly(); titleReady(); });   // no drive to wait for: the sign does not hold
 }, 1200); }
+/* Both games load behind the title (Dec 10 2026, owner: "the driving game should be loading while the main screen is on, so by the time the start button changes from
+   CORNER STORE to START you can hit start; the store game used to be instant"). The drive is prepared first (above); the moment it is ready the 3D store builds too
+   (storeEarly: its geometry, textures and people, on the CPU), and only when both are done does the sign turn to TAP TO START (titleReady -> TitleScene.signReady).
+   The store goes onto the GPU (shaders, first frame) only after the drive has ended (store3dGpuOk), as before, so a phone never holds both scenes on the GPU.
+   Tapped before the store is built: its build pauses while the drive is on screen and goes on once the arrival camera has landed (S3.arrived), as it did before. */
+var LOADED={drive:false};
+function titleReady(){
+  if(!LOADED.drive) return;
+  if(store3dWanted() && S3.state && S3.state!=="failed" && !S3.ms.built) return;   // the store is still building
+  TitleScene.signReady();
+}
+function storeEarly(){ if(store3dWanted() && !S3.state && S.mode!=="drive" && !prepUsed) buildStore3D(0); else titleReady(); }
 
 /** a different corner of the store every run: any open floor at least ~560px from the entrance (so he never starts
  *  on top of you), and not right on the checkout pads. He loiters around that spot until the first pickup. */
@@ -1871,7 +1886,9 @@ function store3dGuard(){   // until the returned function is called: calls to Ma
    store's how-to-play are time the player spends looking, so the 3D store starts building then (Dec 9 2026: "lightning fast") and is usually
    ready when START RUN can be tapped. Not at the park itself: the build's longest pieces (up to ~1 s on a phone) would stutter the camera swing.
    (The drive is still running: store3d.js's random guard leaves the drive's own draws on the shared stream.) */
-window.addEventListener("drive:arrived",function(){ if(store3dWanted() && (!S3.state || S3.state==="fetching")) buildStore3D(0); });
+window.addEventListener("drive:arrived",function(){ S3.arrived=true; if(store3dWanted() && (!S3.state || S3.state==="fetching")) buildStore3D(0); });
+// the store's shaders and first frame go on the GPU only once the drive is over (its how-to-play or a run is up and the drive has handed its GPU memory back)
+function store3dGpuOk(){ return (S.mode==="how" || runMode()) && !window.__drive; }
 function buildStore3D(delay){   // the build (geometry, textures, the people, shaders): during the store how-to-play
   fetchStore3D(); if(S3.state!=="fetching") return;
   S3.state="waiting";
@@ -1884,18 +1901,18 @@ function buildStore3D(delay){   // the build (geometry, textures, the people, sh
       document.body.insertBefore(cv, view); S3.cv=cv;
       cv.addEventListener("webglcontextlost",function(e){ e.preventDefault(); store3dFail(new Error("WebGL context lost")); });
       var coarse=typeof matchMedia==="function" && matchMedia("(pointer: coarse)").matches;
-      var st=new a[0].Store3D(cv,{layout:a[1], mobile:coarse, lampVis:a[2]});
+      var st=new a[0].Store3D(cv,{layout:a[1], mobile:coarse, lampVis:a[2], hold:function(){ return S.mode==="drive" && !S3.arrived; }});   // (started on the title: it waits out the drive until the arrival shot)
       return st.init().then(function(){
         if(S3.state!=="building") return;
         st.resize(window.innerWidth||390, window.innerHeight||780);
         // the hidden warm-up frame shows the whole store, as the run's first frame does (the intro starts on the full view), so every
         // mesh and texture is on the GPU before START
         var vw=window.innerWidth||390, vh=window.innerHeight||780;
-        st.setView({scale:fitScale,tx:(vw-IW*fitScale)/2,ty:(vh-IH*fitScale)/2}); S3.ms.built=performance.now();
+        st.setView({scale:fitScale,tx:(vw-IW*fitScale)/2,ty:(vh-IH*fitScale)/2}); S3.ms.built=performance.now(); titleReady();
         // every shader compiled before the run (in parallel where the browser can), then one hidden frame. These put the store on the GPU, so
         // when the build started under the drive's arrival shot they wait for the drive to be gone (it hands its GPU memory back as it ends):
         // the phone never holds both scenes on the GPU at once
-        var driveGone=new Promise(function(ok){ (function chk(){ if(!window.__drive || S3.state!=="building") ok(); else setTimeout(chk,100); })(); });
+        var driveGone=new Promise(function(ok){ (function chk(){ if(store3dGpuOk() || S3.state!=="building") ok(); else setTimeout(chk,100); })(); });
         return driveGone.then(function(){ if(S3.state!=="building") return;
           return (st.renderer.compileAsync? st.renderer.compileAsync(st.scene,st.camera) : Promise.resolve()); }).then(function(){
           if(S3.state!=="building") return;
@@ -1927,6 +1944,7 @@ function store3dGate(){
 }
 function store3dFail(e){
   if(S3.state==="failed") return;
+  setTimeout(titleReady,0);   // (the sign never waits on a store that will not come)
   try{ console.warn("3D store unavailable, the painted board is used:", e); }catch(x){}
   S3.state="failed"; S3.use=false; S3.err=String(e&&e.message||e);
   try{ if(S3.st) S3.st.renderer.dispose(); }catch(x){}

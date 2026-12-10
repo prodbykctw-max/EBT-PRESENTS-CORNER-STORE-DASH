@@ -102,11 +102,47 @@ class F32List {
 export const COVER_SPLIT = { edge: 16, sag: 0.04, min: 3 };
 const LAWN_OPTIONS = { now: { edge: 4, sag: 0.012, min: 1.2 }, a: { edge: 8, sag: 0.02, min: 2 } };
 try { const o = LAWN_OPTIONS[new URLSearchParams(globalThis.location?.search || '').get('lawn')]; if (o) Object.assign(COVER_SPLIT, o); } catch {}
-const SAG_AT = [[1 / 3, 1 / 3, 1 / 3], [0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5]];   // where drapedPolygon measures the sag (barycentric weights)
+const SAG_AT = [[1 / 3, 1 / 3, 1 / 3], [0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5]];   // where drapedPolygon measures the sag (barycentric weights) when the ground has no grid
+/** Dec 10 2026 (the owner's screenshot: lawn drawn over the street at the parked car): how far a flat cover triangle (corners a, b, c at ground heights za, zb, zc)
+ *  sinks under the terrain (DEV[0]) and floats over it (DEV[1]), exactly. The terrain is flat on each half of an 8 m grid cell (makeGround in city.js: cells cut
+ *  along the diagonal), so the gap between the two is largest at a grid node inside the triangle or where the triangle's edges cross a grid line or a diagonal;
+ *  those are the only points it checks. The old measurement (4 points: the centre and the edge midpoints, sag only) missed both the creases between them and
+ *  every place the lawn floats: a 16 m triangle across a dip floated up to 1.2 m, over the road (roads are 0.12 m above the cover, levels.js). */
+const DEV = [0, 0];
+const ROAD_GAP = 0.06;   // cover never floats more than this over the ground: half the 0.12 m between the cover's level and the road's (levels.js AREA, ROAD)
+function coverDev(a, b, c, za, zb, zc, ground, G) {
+  const S = G.step, gx = G.x0, gy = G.y0;
+  const det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+  DEV[0] = 0; DEV[1] = 0; if (Math.abs(det) < 1e-9) return DEV;
+  // the triangle's plane: z = za + px * (x - ax) + py * (y - ay)
+  const px = ((zb - za) * (c[1] - a[1]) - (zc - za) * (b[1] - a[1])) / det, py = ((zc - za) * (b[0] - a[0]) - (zb - za) * (c[0] - a[0])) / det;
+  let sag = 0, flt = 0;
+  const at = (x, y) => { const d = ground(x, y) - (za + px * (x - a[0]) + py * (y - a[1])); if (d > sag) sag = d; else if (-d > flt) flt = -d; };
+  const x0 = Math.min(a[0], b[0], c[0]), x1 = Math.max(a[0], b[0], c[0]), y0 = Math.min(a[1], b[1], c[1]), y1 = Math.max(a[1], b[1], c[1]);
+  const pos = det > 0;
+  for (let i = Math.ceil((x0 - gx) / S); gx + i * S <= x1; i++) {
+    const x = gx + i * S;
+    for (let j = Math.ceil((y0 - gy) / S); gy + j * S <= y1; j++) {
+      const y = gy + j * S;
+      const s1 = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]), s2 = (c[0] - b[0]) * (y - b[1]) - (c[1] - b[1]) * (x - b[0]), s3 = (a[0] - c[0]) * (y - c[1]) - (a[1] - c[1]) * (x - c[0]);
+      if (pos ? (s1 >= 0 && s2 >= 0 && s3 >= 0) : (s1 <= 0 && s2 <= 0 && s3 <= 0)) at(x, y);
+    }
+  }
+  for (let e = 0; e < 3; e++) {
+    const p = e === 0 ? a : e === 1 ? b : c, q = e === 0 ? b : e === 1 ? c : a, dx = q[0] - p[0], dy = q[1] - p[1];
+    for (let k = 0; k < 3; k++) {   // vertical grid lines, horizontal ones, the cells' diagonals
+      const f0 = k === 0 ? p[0] - gx : k === 1 ? p[1] - gy : (p[0] - gx) - (p[1] - gy), f1 = k === 0 ? q[0] - gx : k === 1 ? q[1] - gy : (q[0] - gx) - (q[1] - gy);
+      if (Math.abs(f1 - f0) < 1e-9) continue;
+      const lo = Math.min(f0, f1), hi = Math.max(f0, f1);
+      for (let n = Math.ceil(lo / S); n * S <= hi; n++) { const t = (n * S - f0) / (f1 - f0); if (t > 0 && t < 1) at(p[0] + dx * t, p[1] + dy * t); }
+    }
+  }
+  DEV[0] = sag; DEV[1] = flt; return DEV;
+}
 function* drapedPolygon(pts, ground, z, into, onRoad, due) {
   // (Dec 3 2026, load time: the same arithmetic in the same order as before, without the small arrays it made on every triangle (the weights, the
   //  winding list, the destructuring), and the corners' ground heights reused at the leaf instead of asked for again: tools-load/cityhash.mjs gives the same hash)
-  const tris = THREE.ShapeUtils.triangulateShape(pts.map(([x, y]) => new THREE.Vector2(x, y)), []), P = into.pos, U = into.uv;
+  const tris = THREE.ShapeUtils.triangulateShape(pts.map(([x, y]) => new THREE.Vector2(x, y)), []), P = into.pos, U = into.uv, G = ground.grid;
   for (const t of tris) {
     const stack = [[pts[t[0]], pts[t[1]], pts[t[2]], 0]];
     while (stack.length) {
@@ -116,13 +152,18 @@ function* drapedPolygon(pts, ground, z, into, onRoad, due) {
       // its centre and edge midpoints; split coarse (>4 m) or sagging triangles, so the cover follows the ground
       // exactly where it bends and stays light where it's flat
       const za = ground(a[0], a[1]), zb = ground(b[0], b[1]), zc = ground(c[0], c[1]);
-      let sag = 0;
-      for (let s = 0; s < 4; s++) {
-        const w = SAG_AT[s], wa = w[0], wb = w[1], wc = w[2];
-        const x = a[0] * wa + b[0] * wb + c[0] * wc, y = a[1] * wa + b[1] * wb + c[1] * wc;
-        sag = Math.max(sag, ground(x, y) - (za * wa + zb * wb + zc * wc));
+      let sag = 0, spread = 0;
+      if (G) { const d = coverDev(a, b, c, za, zb, zc, ground, G); sag = d[0]; spread = d[0] + d[1]; }   // lifted by the sag, the worst point floats sag + float over the ground
+      else {
+        for (let s = 0; s < 4; s++) {
+          const w = SAG_AT[s], wa = w[0], wb = w[1], wc = w[2];
+          const x = a[0] * wa + b[0] * wb + c[0] * wc, y = a[1] * wa + b[1] * wb + c[1] * wc;
+          sag = Math.max(sag, ground(x, y) - (za * wa + zb * wb + zc * wc));
+        }
+        spread = sag;
       }
-      if ((L > COVER_SPLIT.edge || (sag > COVER_SPLIT.sag && L > COVER_SPLIT.min)) && depth < 10) {
+      // split: too long; or off the ground by more than `sag` and longer than `min`; or off it by more than ROAD_GAP at any size (it would cover the road)
+      if ((L > COVER_SPLIT.edge || (spread > COVER_SPLIT.sag && L > COVER_SPLIT.min) || spread > ROAD_GAP) && depth < 10) {
         const ab = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], bc = [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2], ca = [(c[0] + a[0]) / 2, (c[1] + a[1]) / 2];
         stack.push([ab, bc, ca, depth + 1], [ca, bc, c, depth + 1], [ab, b, bc, depth + 1], [a, ab, ca, depth + 1]);
         continue;

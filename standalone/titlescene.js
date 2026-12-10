@@ -26,7 +26,10 @@ var gag={t:-1, next:0, dir:1, n:0, seg:null};
    at: the clock time the cycle starts (1e9 = not yet: csd.js calls signGo() when the title has assembled); cv: {tap}, the TAP TO START picture
    (null if title_signtap did not decode: no swap, the sign is still the button); ph: the plain 0/1 swap used under reduced motion;
    test: forces a state for the tests ("orig"|"tap", or a number 0..1 = how much TAP TO START shows); noGlow: the tests switch the glow off to compare pixels. */
-var SG={at:1e9, cv:null, ph:0, tm:0, test:null, noGlow:false};
+var SG={at:1e9, cv:null, ph:0, tm:0, test:null, noGlow:false, hold:false, go:false};
+/* hold (Dec 10 2026, owner: "by the time the start button changes from CORNER STORE to START you can hit start, the game is already loaded"): csd.js calls
+   signWait() before the title starts while the drive and the store load behind it; the sign stays CORNER STORE until signReady(), then turns to TAP TO START
+   at once (the same 0.6 s eased crossfade) and keeps its 2 s cycle. go: the title has assembled (signGo), so the cycle may start when the hold ends. */
 var SG_HOLD=1.4, SG_FADE=0.6, SG_CYC=2*(SG_HOLD+SG_FADE);   // seconds: each word holds 1.4 s, then a 0.6 s eased crossfade to the other (a cycle is 4 s: two changes, one every 2 s)
 
 /* ---- little helpers ---- */
@@ -306,7 +309,7 @@ function signBusy(){        // true while a fade runs: the loop draws at full ra
 function sgTimer(){         // reduced motion has no loop: a plain swap every 2 s
   clearTimeout(SG.tm); SG.tm=0;
   if(!reduced||!SG.cv||!L||!L.art) return;
-  SG.tm=setTimeout(function(){ SG.tm=0; if(!host||!L||!host.classList.contains("on")) return; SG.ph^=1; render(); sgTimer(); },2000);
+  SG.tm=setTimeout(function(){ SG.tm=0; if(!host||!L||!host.classList.contains("on")) return; if(!SG.hold) SG.ph^=1; render(); sgTimer(); },2000);
 }
 /* ---- the title lettering and the sign button, placed from the painted frame (css custom properties on #ovTitle; csd.js / shell2.html
    style them; no transforms, GSAP owns those). Run on every bake (resize / rotate). ---- */
@@ -375,23 +378,53 @@ function put(k,f,x0,x1,o){   // frame columns x0..x1 of layer k, at its offset
 }
 function fx(x,o){ return L.ox+(o?o.x:0)+x*L.s; }
 function fy(y,o){ return L.oy+(o?o.y:0)+y*L.s; }
+/* Dec 10 2026 (load time): once every layer has landed (the store, last, at 1.45 s) nothing in them moves again, but each frame used to scale all five
+   paintings to the screen again (the sky, skyline, both sides, store, street: a full-screen high-quality resample each). On a phone that drawing took most
+   of every frame and the drive building behind the title got only the scraps (a slowed phone: 326 s to build the city; 10 s with the title stopped).
+   So the landed layers are drawn once into three screen-sized pictures (STILL: behind the clouds, between the clouds and the sign, the street in front)
+   and each frame copies them pixel for pixel. Same pictures, same order; only the clouds, the sign's crossfade, the light pulses and the gag are drawn live. */
+var ART_STILL=1.46, STILL=null;
+function still(){
+  if(T<ART_STILL||!cv) return null;
+  if(STILL&&STILL.L===L&&STILL.w===cv.width&&STILL.h===cv.height) return STILL;
+  var keep=g, F=L.f, o={x:0,y:0,a:1}, wd=L.wide;
+  function layer(draw){ var c=document.createElement("canvas"); c.width=cv.width; c.height=cv.height; g=c.getContext("2d");
+    g.setTransform(Q,0,0,Q,0,0); g.imageSmoothingEnabled=true; g.imageSmoothingQuality="high"; draw(); return c; }
+  try{
+    var back=layer(function(){ g.fillStyle=L.top; g.fillRect(0,0,VW,VH); if(wd) tile("sky",o); else put("sky",F.sky,0,FR.w,o); });
+    var mid=layer(function(){ if(wd) tile("skyline",o); else put("skyline",F.skyline,0,FR.w,o);
+      if(wd){ bands(o,false); bands(o,true); } put("sides",F.sideL,0,FR.w/2,o); put("sides",F.sideR,FR.w/2,FR.w,o); put("store",F.store,0,FR.w,o); });
+    var front=layer(function(){ if(wd) tile("street",o); else put("street",F.street,0,FR.w,o); });
+    STILL={L:L, w:cv.width, h:cv.height, back:back, mid:mid, front:front};
+  } finally { g=keep; }
+  return STILL;
+}
+function blit(c){ g.setTransform(1,0,0,1,0,0); g.globalAlpha=1; g.drawImage(c,0,0); g.setTransform(Q,0,0,Q,0,0); }
 function drawArt(){
   g.setTransform(Q,0,0,Q,0,0); g.globalCompositeOperation="source-over"; g.imageSmoothingEnabled=true; g.imageSmoothingQuality="high";
-  var F=L.f, o;
+  var F=L.f, o, S=still();
+  var wd=L.wide, oL, oR, oS;
+  if(S){
+    blit(S.back);
+    if(L.cl) drawCloudsArt({x:0,y:0,a:1});
+    blit(S.mid);
+    oL=oR=oS={x:0,y:0,a:1};
+  } else {
   g.fillStyle=L.top; g.fillRect(0,0,VW,VH);                                   // above a low-anchored frame: the sky's own top colour
-  var wd=L.wide;
   if((o=artOff(F.sky))) { if(wd) tile("sky",o); else put("sky",F.sky,0,FR.w,o); }
   if(L.cl&&(o=artOff(F.clouds))) drawCloudsArt(o);                            // the clouds drift over the (cloud-free) sky, under everything else
   if((o=artOff(F.skyline))) { if(wd) tile("skyline",o); else put("skyline",F.skyline,0,FR.w,o); }
-  var oL=artOff(F.sideL), oR=artOff(F.sideR);
+  oL=artOff(F.sideL); oR=artOff(F.sideR);
   if(wd){ if(oL) bands(oL,false); if(oR) bands(oR,true); }
   if(oL) put("sides",F.sideL,0,FR.w/2,oL); if(oR) put("sides",F.sideR,FR.w/2,FR.w,oR);
-  var oS=artOff(F.store); if(oS) put("store",F.store,0,FR.w,oS);
+  oS=artOff(F.store); if(oS) put("store",F.store,0,FR.w,oS);
+  }
   if(oS&&SG.cv){                                                               // the sign's other word, faded in over the store layer, same transform and offset, so it lines up pixel for pixel and flies in with the store
     var sk=signK(); if(sk>0){ var sp=FR.signtap, cl=sp.clip;   // TAP TO START is clipped to the box the new letters can change, so every other pixel of the store stays the store's own, byte for byte
       g.save(); g.beginPath(); g.rect(fx(cl.x,oS),fy(cl.y,oS),cl.w*L.s,cl.h*L.s); g.clip(); g.globalAlpha=sk;   // the crossfade: TAP TO START at sk over CORNER STORE
       g.drawImage(SG.cv.tap,fx(sp.x,oS),fy(sp.y,oS),sp.w*L.s,sp.h*L.s); g.restore(); } }
-  var oT=artOff(F.street); if(oT) { if(wd) tile("street",oT); else put("street",F.street,0,FR.w,oT); }
+  if(S) blit(S.front);
+  else { var oT=artOff(F.street); if(oT) { if(wd) tile("street",oT); else put("street",F.street,0,FR.w,oT); } }
   // light pulses over the painted sign, the OPEN neon and the lamp (frame coordinates, riding their layer's offset)
   var up=oS?clamp((T-1.5)/0.3,0,1):0;
   if(up>0&&!SG.noGlow){
@@ -536,7 +569,7 @@ function tick(ts){
 }
 function halt(){
   running=false; if(raf){ cancelAnimationFrame(raf); raf=0; }
-  L=null; gag.t=-1; freeArt(); if(cv){ cv.width=1; cv.height=1; }
+  L=null; STILL=null; gag.t=-1; freeArt(); if(cv){ cv.width=1; cv.height=1; }
   clearTimeout(SG.tm); SG.tm=0; SG.cv=null;
 }
 function onVis(){ if(!document.hidden&&running&&!raf){ last=0; acc=0; raf=requestAnimationFrame(tick); } }
@@ -560,7 +593,8 @@ function start(o){
   var intro=!!(o&&o.intro)&&!reduced&&!seen;
   seen=true;
   running=!reduced; L=null; T= intro? 0 : SETTLED+0.8; gag.t=-1; gag.next= T+(intro? GAG_FIRST : 2.2); acc=0; last=0; hold=false;
-  SG.at= (o&&o.assemble&&!reduced)? 1e9 : T+0.2; SG.ph=0;               // the title assembly calls signGo() when it ends; any other start swaps at once
+  SG.go=!(o&&o.assemble&&!reduced);                                      // the title assembly calls signGo() when it ends; any other start swaps at once
+  SG.at= (!SG.go||SG.hold)? 1e9 : T+0.2; SG.ph=0;                         // (still loading: CORNER STORE until signReady)
   loadArt(function(){                                                    // the painted layers decode first (a few ms: they are in the page); fails -> the procedural street
     if(!host.classList.contains("on")||L) return;
     measure(); bake(); g=cv.getContext("2d");
@@ -572,9 +606,14 @@ function settle(){                      // a tap during the intro: every layer i
   if(T<SETTLED+0.8) T=SETTLED+0.8;
   gag.t=-1; gag.next=T+1.8; signGo(); render();
 }
-function signGo(){ if(SG.at>T) SG.at=T; }      // the title has assembled (or was skipped): the sign starts its cycle
+function signGo(){ SG.go=true; if(!SG.hold&&SG.at>T) SG.at=T; }      // the title has assembled (or was skipped): the sign starts its cycle (unless the games are still loading: signWait)
+function signWait(){ SG.hold=true; SG.at=1e9; SG.ph=0; }
+function signReady(){                     // both games are loaded: CORNER STORE fades to TAP TO START now (the cycle starts at its first fade), then swaps every 2 s as before
+  if(!SG.hold) return; SG.hold=false;
+  if(SG.go&&SG.at>T){ SG.at=T-SG_HOLD; if(reduced){ SG.ph=1; if(L) render(); sgTimer(); } }
+}
 return {
-  start:start, settle:settle, stop:halt, signGo:signGo,
+  start:start, settle:settle, stop:halt, signGo:signGo, signWait:signWait, signReady:signReady, get signHeld(){ return SG.hold; },
   get frames(){ return frames; }, get running(){ return running; }, get T(){ return T; },
   _sign:function(m,noGlow){ SG.test=(m===0||m)? m : null; SG.noGlow=!!noGlow; if(L) render(); },     // test hook: force a sign picture ("orig"|"tap"|0..1), glow off; _sign() releases it
   _signAt:function(t){ var T0=T, a=SG.at, h=SG.test; T=t; SG.at=0; SG.test=null; var m=signMode(); T=T0; SG.at=a; SG.test=h; return m; },
