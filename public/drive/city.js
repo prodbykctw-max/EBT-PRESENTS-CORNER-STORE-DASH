@@ -16,6 +16,46 @@ export const toV3 = (x, y, z = 0) => new THREE.Vector3(x, z, -y);
  *  interpolates that grid with exactly the same two triangles per cell (diagonal i,j → i+1,j+1) that the
  *  terrain mesh is built from. So anything placed at ground(x, y) is ON the rendered terrain — not a smooth
  *  formula that disagrees with the flat triangles by up to half a metre on Atlanta's hills. */
+/* The ground's shape (Dec 11 2026; owner: "the hill transition at the start of the driving game is weird and the movement for the runner seems warped, like the geometry is off").
+   The elevation (Copernicus via Open-Meteo, world.json) is a SURFACE model in whole metres, on a 40 m grid that is often 80 m data repeated: downtown it reads rooftops as
+   ground (Woodruff Park at Peachtree / Auburn sat in a 14 m pit between building tops), and a straight blend between its points made flat 40 m shelves joined by steep
+   ramps, so the run began flat and broke into a 28% drop (the city's steepest: 48%). smoothGround: two passes of a 3 x 3 tent blur on the 40 m grid, then a Catmull-Rom
+   (curved, continuous-slope) fit between the points: the route's steepest grade is 10%, the city's 16%; the freeway decks already stand on a smoother copy (grade, below).
+   Around the corner store the ground stays exactly as it was (heroBlend), because hero.glb's sidewalk slab and floors were modelled on the old ground
+   (drive/tools/blender_hero_row.py). ?terrain=old: the old ground everywhere, to compare. */
+const TERRAIN = (() => { try { return new URLSearchParams(globalThis.location?.search || '').get('terrain'); } catch { return null; } })();
+const TERRAIN_SMOOTH = { passes: 2 };
+function smoothGround(E) {
+  let Z = Float32Array.from(E.z);
+  for (let p = 0; p < TERRAIN_SMOOTH.passes; p++) {
+    const n = new Float32Array(Z.length);
+    for (let j = 0; j < E.gy; j++) for (let i = 0; i < E.gx; i++) {
+      let a = 0, c = 0;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= E.gx || jj >= E.gy) continue;
+        const w = (2 - Math.abs(di)) * (2 - Math.abs(dj)); a += Z[jj * E.gx + ii] * w; c += w;
+      }
+      n[j * E.gx + i] = a / c;
+    }
+    Z = n;
+  }
+  const q = (a, b) => Z[Math.min(Math.max(b, 0), E.gy - 1) * E.gx + Math.min(Math.max(a, 0), E.gx - 1)];
+  const cr = (p0, p1, p2, p3, t) => 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t);
+  return (x, y) => {
+    const fx = Math.min(Math.max((x - E.x0) / E.step, 0), E.gx - 1.001), fy = Math.min(Math.max((y - E.y0) / E.step, 0), E.gy - 1.001);
+    const i = fx | 0, j = fy | 0, u = fx - i, v = fy - j;
+    const r0 = cr(q(i - 1, j - 1), q(i, j - 1), q(i + 1, j - 1), q(i + 2, j - 1), u), r1 = cr(q(i - 1, j), q(i, j), q(i + 1, j), q(i + 2, j), u);
+    const r2 = cr(q(i - 1, j + 1), q(i, j + 1), q(i + 1, j + 1), q(i + 2, j + 1), u), r3 = cr(q(i - 1, j + 2), q(i, j + 2), q(i + 1, j + 2), q(i + 2, j + 2), u);
+    return cr(r0, r1, r2, r3, v);
+  };
+}
+// 0 on and around the hand-built row (the old ground, exactly), 1 from 60 m out, a smooth ramp between
+const HERO_KEEP = { pad: 24, fade: 60 };
+function heroBlend(x, y) {
+  const dx = Math.max(-21 - HERO_KEEP.pad - x, 0, x - 35 - HERO_KEEP.pad), dy = Math.max(-12 - HERO_KEEP.pad - y, 0, y - 4 - HERO_KEEP.pad);
+  const t = Math.min(1, Math.hypot(dx, dy) / HERO_KEEP.fade);
+  return t * t * (3 - 2 * t);
+}
 export function makeGround(W, STEP = 8, PAD = 400) {
   const E = W.elevation;
   const bil = (x, y) => {
@@ -27,7 +67,11 @@ export function makeGround(W, STEP = 8, PAD = 400) {
   const x0 = E.x0 - PAD, y0 = E.y0 - PAD;
   const nx = Math.ceil(((E.gx - 1) * E.step + 2 * PAD) / STEP), ny = Math.ceil(((E.gy - 1) * E.step + 2 * PAD) / STEP);
   const H = new Float32Array((nx + 1) * (ny + 1));
-  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) H[j * (nx + 1) + i] = bil(x0 + i * STEP, y0 + j * STEP);
+  const smooth = TERRAIN === 'old' ? null : smoothGround(E);
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+    const x = x0 + i * STEP, y = y0 + j * STEP, old = bil(x, y);
+    H[j * (nx + 1) + i] = smooth ? old + (smooth(x, y) - old) * heroBlend(x, y) : old;
+  }
   const ground = (x, y) => {
     const fx = Math.min(Math.max((x - x0) / STEP, 0), nx - 1e-6), fy = Math.min(Math.max((y - y0) / STEP, 0), ny - 1e-6);
     const i = fx | 0, j = fy | 0, u = fx - i, v = fy - j, r = nx + 1;

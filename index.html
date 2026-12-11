@@ -83,6 +83,10 @@
   .ht-rows small{ display:block; margin-top:4px; font-size:10.5px; font-weight:700; letter-spacing:.03em; opacity:.72; line-height:1.55; }
   .ht-perk{ font-size:12px; font-weight:900; letter-spacing:.08em; text-align:center; }
   .ht-keys{ font-size:10.5px; letter-spacing:.06em; opacity:.6; text-align:center; }
+  /* desktop (a mouse, no touch screen as the main pointer; Dec 11 2026, owner: "update the instructions for desktop"): the touch lines (.t-touch) give way to the
+     keyboard and mouse ones (.t-desk); phones and tablets see exactly what they saw before */
+  .t-desk{ display:none; }
+  @media (hover:hover) and (pointer:fine){ .t-touch{ display:none; } .t-desk{ display:inline; } .ht-keys.t-desk{ display:block; } }
   .card{ background:linear-gradient(160deg,var(--pink),var(--magenta));
     border:4px solid var(--navy); box-shadow:0 6px 0 var(--navy), 0 0 0 3px var(--gold);
     padding:22px 18px 18px; max-width:340px; width:92%; }
@@ -232,12 +236,13 @@
       <h2 class="ht-title">BEAT HIM <span>TO THE STORE</span></h2>
       <div class="ht-sub">THE <b>BULLY</b>'S ON YOUR HEELS</div>
       <ol class="ht-rows">
-        <li><i class="ht-n">1</i><p><b>RUN</b> TO YOUR CAR<small>DRAG ANYWHERE &middot; BUILDINGS BLOCK YOU</small></p></li>
-        <li><i class="ht-n">2</i><p><b>DRIVE</b> TO THE STORE<small>HOLD LEFT / RIGHT TO STEER &middot; LET GO TO STRAIGHTEN<br>GAS TO GO &middot; BRAKE TO STOP (HOLD = REVERSE) &middot; HORN CLEARS THE WAY</small></p></li>
+        <li><i class="ht-n">1</i><p><b>RUN</b> TO YOUR CAR<small><span class="t-touch">DRAG ANYWHERE &middot; BUILDINGS BLOCK YOU</span><span class="t-desk">ARROWS / WASD, OR CLICK AND DRAG &middot; BUILDINGS BLOCK YOU</span></small></p></li>
+        <li><i class="ht-n">2</i><p><b>DRIVE</b> TO THE STORE<small><span class="t-touch">HOLD LEFT / RIGHT TO STEER &middot; LET GO TO STRAIGHTEN<br>GAS TO GO &middot; BRAKE TO STOP (HOLD = REVERSE) &middot; HORN CLEARS THE WAY</span><span class="t-desk">LEFT / RIGHT (A / D) TO STEER &middot; LET GO TO STRAIGHTEN<br>UP (W) = GAS &middot; DOWN (S) = BRAKE, HOLD TO REVERSE<br>SPACE = HORN, CLEARS THE WAY</span></small></p></li>
         <li><i class="ht-n">3</i><p><b>PARK</b> IN THE SPOT<small>DON'T HIT THE POLICE</small></p></li>
       </ol>
       <div class="ht-perk">BEAT HIM THERE = <b>HEAD START</b> IN THE STORE</div>
-      <div class="ht-keys">ARROWS / WASD &middot; SPACE = HORN &middot; P = PAUSE</div>
+      <div class="ht-keys t-touch">ARROWS / WASD &middot; SPACE = HORN &middot; P = PAUSE</div>
+      <div class="ht-keys t-desk">P OR ESC = PAUSE</div>
     </div>
     <button class="btn" id="btnDrive">START DRIVE</button>
   </div>
@@ -246,14 +251,15 @@
     <div class="ht">
       <div class="ht-eye">STEP 2 OF 2 &middot; THE STORE</div>
       <h2 class="ht-title">GRAB IT ALL <span>BEFORE HE CATCHES YOU</span></h2>
-      <div class="ht-sub">DRAG ANYWHERE TO MOVE</div>
+      <div class="ht-sub"><span class="t-touch">DRAG ANYWHERE TO MOVE</span><span class="t-desk">ARROWS / WASD, OR CLICK AND DRAG, TO MOVE</span></div>
       <ol class="ht-rows">
         <li><i class="ht-n">1</i><p><b>GRAB</b> EVERYTHING ON THE EBT LIST<small>ITEMS BACK TO BACK (4 S) = COMBO x2, x3</small></p></li>
         <li><i class="ht-n">2</i><p><b>DODGE</b> THE BULLY<small>RED RING UNDER HIM = HE'S LUNGING. SIDESTEP<br>1 CONTINUE PER RUN &middot; ITEMS KEPT</small></p></li>
         <li><i class="ht-n">3</i><p><b>CHECKOUT</b> TO WIN<small>PAY BEFORE HE GETS IN = +2,000 &middot; NEVER CAUGHT = +1,000</small></p></li>
       </ol>
       <div class="ht-perk"><b>FASTER RUN</b> = BIGGER SCORE</div>
-      <div class="ht-keys">ARROWS / WASD &middot; P = PAUSE</div>
+      <div class="ht-keys t-touch">ARROWS / WASD &middot; P = PAUSE</div>
+      <div class="ht-keys t-desk">P OR ESC = PAUSE</div>
     </div>
     <button class="btn" id="btnStart">START RUN</button>
   </div>
