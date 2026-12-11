@@ -97,23 +97,30 @@ function onSlab(x, y) {
   assert(Math.abs(run(-1, 0, 4).yaw) < 1e-6 && Math.abs(run(1, 0, 4).yaw) < 1e-6, 'straight left/right must not orbit the camera');
   assert(Math.abs(run(0, -1, 4).yaw) < 1e-6, 'straight up: no swing');
   assert(Math.abs(run(0, 1, 4).yaw) < 1e-6, 'straight down: no swing');
-  const ul = run(-0.707, -0.707, 4), ur = run(0.707, -0.707, 4);
-  assert(ul.yaw > 3.0 && ur.yaw < -3.0, `up-left/up-right curve opposite ways (${ul.yaw.toFixed(2)}, ${ur.yaw.toFixed(2)} rad in 4 s)`);
-  assert(ul.tot / 4 <= 1.5 + 1e-9, 'camera swing never above 1.5 rad/s');
+  // (Dec 11 2026: inside CAMYAW.band of straight up, diagonals included, the camera holds still, so a held direction runs a straight line; a clearly sideways push swings it)
+  const S70 = Math.sin(70 * Math.PI / 180), C70 = Math.cos(70 * Math.PI / 180);
+  for (const a of [10, 30, 45]) { const r = a * Math.PI / 180; assert(Math.abs(run(Math.sin(r), -Math.cos(r), 4).yaw) < 1e-6 && Math.abs(run(-Math.sin(r), -Math.cos(r), 4).yaw) < 1e-6, `a ${a} degree push must not turn the camera`); }
+  const ul = run(-S70, -C70, 4), ur = run(S70, -C70, 4);
+  assert(ul.yaw > 1.5 && ur.yaw < -1.5, `70 degrees left / right curve opposite ways (${ul.yaw.toFixed(2)}, ${ur.yaw.toFixed(2)} rad in 4 s)`);
+  assert(ul.tot / 4 <= 1.0 + 1e-9, 'camera swing never above 1 rad/s');
   // steerStick: a thumb a few degrees off straight up is straight up, a diagonal and straight left/right/down are exact, a flip is at once, and jitter is smoothed
   {
     const st = { on: false, a: 0 }, o = { x: 0, y: 0 }, ang = (x, y) => Math.atan2(x, -y) * 180 / Math.PI;
-    steerStick(st, Math.sin(0.12), -Math.cos(0.12), DT, o); assert(Math.abs(o.x) < 0.01 && o.y < -0.99, '7 degrees off up is straight up');
-    for (const [x, y, want] of [[0.707, -0.707, 45], [-0.707, -0.707, -45], [1, 0, 90], [-1, 0, -90], [0.707, 0.707, 135], [-0.707, 0.707, -135], [Math.sin(40 * Math.PI / 180), -Math.cos(40 * Math.PI / 180), 40] /* past STEER.d1: 34 degrees since Nov 11 */]) {
-      const s2 = { on: false, a: 0 }; steerStick(s2, x, y, DT, o); const a = ang(o.x, o.y); assert(Math.abs(a - want) < 0.01, `direction ${want} is passed through untouched (${a})`); assert(Math.abs(Math.hypot(o.x, o.y) - Math.hypot(x, y)) < 1e-9, 'length untouched');
+    for (const off of [7, 12, 15]) { const r = off * Math.PI / 180, s1 = { on: false, a: 0 }; steerStick(s1, Math.sin(r), -Math.cos(r), DT, o); assert(Math.abs(o.x) < 1e-9 && o.y < -0.99, `${off} degrees off up is exactly up (snap zone)`); }
+    const D = Math.PI / 180, dir = (a) => [Math.sin(a * D), -Math.cos(a * D)];
+    // the 8 directions, the thumb a few degrees off each, come out exactly on it; an angle half-way between two (22.5, 67.5) is passed through
+    for (const [a, want] of [[45, 45], [-45, -45], [90, 90], [-90, -90], [135, 135], [-135, -135], [180, 180], [40, 45], [52, 45], [83, 90], [22.5, 22.5], [67.5, 67.5]]) {
+      const [x, y] = dir(a);
+      const s2 = { on: false, a: 0 }; steerStick(s2, x, y, DT, o); const g = ang(o.x, o.y); assert(Math.abs(angDiff(g * D, want * D)) < 0.01 * D, `a ${a} degree push comes out at ${want} (${g.toFixed(2)})`); assert(Math.abs(Math.hypot(o.x, o.y) - Math.hypot(x, y)) < 1e-9, 'length untouched');
     }
     const s3 = { on: false, a: 0 }; steerStick(s3, 0, -1, DT, o); steerStick(s3, 0, 1, DT, o); assert(Math.abs(o.y - 1) < 1e-9, 'up to down is at once (no sweep through sideways)');
     steerStick(s3, 0, 0, DT, o); assert(o.x === 0 && o.y === 0, 'no push, no run');
     // a push that jumps +-6 degrees every step: the output's angle stays within 1 degree of the middle
-    const s4 = { on: false, a: 0 }; let worst = 0; for (let k = 0; k < 240; k++) { const a = (k % 2 ? 1 : -1) * 6 * Math.PI / 180 + 40 * Math.PI / 180; steerStick(s4, Math.sin(a), -Math.cos(a), DT, o); if (k > 60) worst = Math.max(worst, Math.abs(ang(o.x, o.y) - 40)); }
-    assert(worst < 1.2, `a +-6 degree shake at 120 Hz is smoothed to ${worst.toFixed(2)} degrees`);
+    // a shake of +-6 degrees round an angle half-way between two directions (no snap to hide it): the output stays within the shake filter's few degrees of the middle
+    const s4 = { on: false, a: 0 }; let worst = 0; for (let k = 0; k < 240; k++) { const a = (k % 2 ? 1 : -1) * 6 * Math.PI / 180 + 22.5 * Math.PI / 180; steerStick(s4, Math.sin(a), -Math.cos(a), DT, o); if (k > 60) worst = Math.max(worst, Math.abs(ang(o.x, o.y) - 22.5)); }
+    assert(worst < 4.5, `a +-6 degree shake at 120 Hz is held to ${worst.toFixed(2)} degrees`);
   }
-  console.log(`3. controls: up-left swings the camera ${(ul.yaw / 4).toFixed(2)} rad/s (max 1.5), up-right ${(ur.yaw / 4).toFixed(2)}, straight left/right/up/down 0.00`);
+  console.log(`3. controls: 10 / 30 / 45 degree pushes never turn the camera; 70 degrees left swings it ${(ul.yaw / 4).toFixed(2)} rad/s, right ${(ur.yaw / 4).toFixed(2)}; snap zones and shake filter hold`);
 }
 
 // ---------------------------------------------------------------- 4. random runs

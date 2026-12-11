@@ -258,18 +258,37 @@ export function wishVelocity(sx, sy, yaw, run, out = { x: 0, y: 0 }) {
  *  a small cone around straight up counts as straight up (between STEER.d0 and STEER.d1 the angle is blended back to the real one, so it is exactly the thumb's angle from
  *  STEER.d1 on, and a diagonal or straight left/right are not touched). A new push (from rest) or a flip of more than STEER.snap (up to down) takes the new direction at once.
  *  st = { on, a } is kept between calls; returns out = { x, y } (x screen-right, y screen-down, length at most 1) like the raw stick. */
-export const STEER = { tau: 0.12, d0: 10 * Math.PI / 180, d1: 34 * Math.PI / 180, snap: 2.0 };   // (Nov 11: was 0.09 s, 8 and 28 degrees: a thumb drifts as it pushes, and a right thumb drifts right)
+/* Dec 11 2026 (owner: "the steering is still whack... not tight enough, not responsive... wiggly wobbly... when you're trying to run in one direction it feels like you're
+ * swerving to the other side; look into standard axis controller analog tactics"). Measured (tools-roam/stick.sim.mjs, a real thumb's push, shake and drift through this
+ * file's maths): a thumb 22 degrees off straight up turned the run 73 degrees in 6 s (30 degrees off: a U-turn), straightening after a diagonal turned it 39 degrees more,
+ * and half a push was 30% speed. Now the standard analog-stick treatment:
+ *   - STICK (used by drive.js): a bigger centre dead spot (10 px), full speed at 40 px, a straight line between (half a push = half speed);
+ *   - snap zones (8-way magnetism): straight up (15 degrees either side), down / left / right (10) and the four diagonals (8) come out exactly on that direction, then an
+ *     even ramp hands back to the real angle by the half-way line between two directions (22.5 degrees), so every angle is still reachable and nothing jumps;
+ *   - hysteresis (hyst): the angle only follows the thumb once it has moved more than a few degrees, so shake never turns the run; then a short ease (tau);
+ *   - the camera (camYawStep) no longer turns for anything within CAMYAW.band of straight up, so a thumb that drifts runs a straight line instead of a circle. */
+export const STICK = { dead: 10, full: 40, travel: 55, curve: 1 };   // px from where the thumb landed (the ring drawn in drive.css is 120 px across)
+export const STEER = { tau: 0.04, hyst: 4 * Math.PI / 180, hardUp: 15 * Math.PI / 180, hard: 10 * Math.PI / 180, hardDiag: 8 * Math.PI / 180, snap: 2.0 };
+const EIGHTH = Math.PI / 4;
+function snapDir(a) {   // the thumb's angle (from straight up, + right) pulled into the nearest of the 8 directions
+  const k = Math.round(a / EIGHTH), c = k * EIGHTH, d = angDiff(a, c), ad = Math.abs(d), n = ((k % 8) + 8) % 8;
+  const hard = n === 0 ? STEER.hardUp : n % 2 ? STEER.hardDiag : STEER.hard;
+  if (ad <= hard) return c;
+  // an even ramp from the zone's edge back to the real angle at the half-way line (a steep S-curve there turned a few degrees of shake into a 9 degree wobble)
+  return c + Math.sign(d) * Math.min(ad, (ad - hard) * (EIGHTH / 2) / (EIGHTH / 2 - hard));
+}
 export function steerStick(st, sx, sy, dt, out = { x: 0, y: 0 }) {
   const m = Math.min(1, Math.hypot(sx, sy));
   if (m < 1e-3) { st.on = false; out.x = out.y = 0; return out; }
-  const a = Math.atan2(sx, -sy);   // from straight up, positive to the right
-  if (!st.on || Math.abs(angDiff(a, st.a)) > STEER.snap) st.a = a; else st.a += angDiff(a, st.a) * (1 - Math.exp(-dt / STEER.tau));
+  const raw = Math.atan2(sx, -sy);   // from straight up, positive to the right
+  if (!st.on || Math.abs(angDiff(raw, st.raw)) > STEER.snap) { st.raw = raw; st.a = snapDir(raw); }   // a new push, or a flip (up to down): at once
+  else {
+    const dr = angDiff(raw, st.raw);
+    if (Math.abs(dr) > STEER.hyst) st.raw = raw - Math.sign(dr) * STEER.hyst;   // the latch is dragged along once the thumb has really moved
+    st.a += angDiff(snapDir(st.raw), st.a) * (1 - Math.exp(-dt / STEER.tau));
+  }
   st.on = true;
-  const ab = Math.abs(st.a);
-  let g = 1;   // the cone: 0 up to d0, smoothstep to 1 at d1, only in the forward half
-  if (ab < STEER.d1) { const t = Math.max(0, (ab - STEER.d0) / (STEER.d1 - STEER.d0)); g = t * t * (3 - 2 * t); }
-  const A = st.a * g;
-  out.x = Math.sin(A) * m; out.y = -Math.cos(A) * m;
+  out.x = Math.sin(st.a) * m; out.y = -Math.cos(st.a) * m;
   return out;
 }
 
@@ -279,11 +298,15 @@ export function steerStick(st, sx, sy, dt, out = { x: 0, y: 0 }) {
  *  straight up (it runs straight and the camera stays put), the most at the diagonal, zero again at straight left or right (those run across the screen without the view
  *  orbiting), none for anything backwards; times how fast you are running. A steady push gives a steady turn, a circle of one radius; let go and it stops at once.
  *  (sx, sy) is steerStick's output. Returns the new camera yaw. */
-export const CAMYAW = { rate: 2.1 };   // x sin A cos A (at most 0.5): 1.05 rad/s at the diagonal, full push and full speed, a circle about 6 m in radius at a run (the old swing at its diagonal was about 1.06 rad/s)
+// (Dec 11 2026: nothing within `band` of straight up turns the camera; past it the swing grows with how far past (e), times cos A so straight left/right still run across
+// the screen. With the snap zones a diagonal (and anything the thumb holds up to ~60 degrees) runs a straight line; a clearly sideways push swings the view, most
+// (0.17 x rate, ~0.6 rad/s at a full run) at about 70 degrees. It was sin A cos A from the cone's edge, so a thumb 22 degrees off circled.)
+export const CAMYAW = { rate: 3.6, band: 50 * Math.PI / 180 };
 export function camYawStep(yaw, sx, sy, speedFrac, dt) {
   const m = Math.hypot(sx, sy); if (m < 1e-6) return yaw;
-  const s = sx / m, f = Math.max(0, -sy / m);   // sin A and cos A (forward half only)
-  return yaw - CAMYAW.rate * s * f * Math.min(1, m) * Math.min(1, Math.max(0, speedFrac)) * dt;
+  const a = Math.atan2(sx / m, -sy / m), ab = Math.abs(a); if (ab <= CAMYAW.band || ab >= Math.PI / 2) return yaw;
+  const e = (ab - CAMYAW.band) / (Math.PI / 2 - CAMYAW.band);
+  return yaw - Math.sign(a) * CAMYAW.rate * e * Math.cos(a) * Math.min(1, m) * Math.min(1, Math.max(0, speedFrac)) * dt;
 }
 
 // ------------------------------------------------------------------ moving a person
@@ -295,6 +318,13 @@ export function integrate(m, dt) {
 }
 /** Speed eases toward the wish (wx, wy) with time constant tau and at most aMax m/s² (a vector, so a turn is as quick as a start or a stop).
  *  Returns the acceleration along the way he is facing (the lean). */
+/** Which of MOVE's [time constant, max accel] pairs applies (Dec 11 2026: a change of direction while running has its own, quicker pair, MOVE.turn, so a flick of the
+ *  thumb takes the new line in about a quarter of a second instead of half; speeding up and slowing down keep theirs). */
+export function moveKind(m, wx, wy) {
+  const w = Math.hypot(wx, wy), v = Math.hypot(m.vx, m.vy);
+  if (w > 0.5 && v > 0.5 && (wx * m.vx + wy * m.vy) / (w * v) < Math.cos(15 * Math.PI / 180)) return 'turn';
+  return w > v ? 'up' : 'down';
+}
 export function approach(m, wx, wy, tau, aMax, dt, heading = 0) {
   let ax = (wx - m.vx) / tau, ay = (wy - m.vy) / tau; const a = Math.hypot(ax, ay);
   if (a > aMax) { ax *= aMax / a; ay *= aMax / a; }
