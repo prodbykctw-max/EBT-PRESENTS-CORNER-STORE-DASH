@@ -341,9 +341,16 @@ The drive opens on foot (`state === 'onfoot'`, `updateFoot` in `drive.js`; tunin
   `World.ambientBoxes`, the crowd on both sides) and walls always win. The edge of the map is a wall.
   **Controls** are camera-relative: up the screen is away from the camera, sideways is across the screen, down runs at it; speed is
   the stick's push times `FOOT.run` (6.4 m/s; was 5.6, raised Nov 2026 so you can open a lead on the bully's 5.3) in any direction (`wishVelocity`, `approach`). The heading turns toward your velocity at a capped
-  rate. The stick goes through `steerStick` first (roam.js, `STEER`): its direction is eased (0.12 s) so finger shake doesn't reach the run, and a cone of about 10 degrees round straight up (blending back to the real angle by 34)
-  counts as straight up (blended back to the real angle by 28 degrees, so diagonals and left/right/down are exact). The camera is the same 10 m back / 6 m up / 7 m ahead framing, turned by `camYaw`, which swings
-  with what the thumb asks for, GTA style (`camYawStep`: 2.1 rad/s x sin A x cos A of the eased stick x speed, so 1.05 rad/s at the diagonal; zero when straight up, straight left/right or backwards), NOT with the runner's heading: a camera that chased the heading, while the run direction was read off the camera, was a loop that curved a thumb 5 degrees off up round in circles and weaved a shaky one. Walls pull the
+  rate. **The stick (Dec 11 2026; owner: "not tight enough... wiggly wobbly... swerving to the other side"; standard analog-stick treatment):** `STICK` in roam.js: 10 px
+  dead spot, full speed at 40 px, a straight line between (half a push = half speed; was 5 / 50 px on a t^1.5 curve, 30% at half). `steerStick` (`STEER`): 8-way snap zones
+  (straight up +-15 degrees, down / left / right +-10, diagonals +-8 come out exactly on the direction, an even ramp back to the real angle by the 22.5 degree half-way line),
+  a 4 degree shake filter (`hyst`: the angle only follows once the thumb has really moved), then a 0.04 s ease. The camera (`camYaw`, `camYawStep`, `CAMYAW`) does
+  not turn for anything within 50 degrees of straight up (diagonals included), so a held direction runs a straight line; a clearly sideways push swings it (most,
+  ~0.6 rad/s, at about 70 degrees; zero at straight left / right, which run across the screen, and backwards). Before, the camera swung with any push past a small
+  cone (sin A cos A), and since the run direction is read off the camera a thumb 22 degrees off up turned the run 73 degrees in 6 s and 30 degrees off made a U-turn.
+  A change of direction at a run has its own quicker pair (`MOVE.turn` in drive.js, `moveKind` in roam.js): a flick lands on its new line in 0.23 s (was 0.51).
+  Numbers: `node tools-roam/stick.sim.mjs` (old vs now); `tools-roam/collide.test.mjs` part 3 pins the rules. The camera is the same 10 m back / 6 m up / 7 m ahead framing.
+  (History: a camera that chased the runner's heading, while the run direction was read off the camera, was a loop that curved a thumb 5 degrees off up round in circles.) Walls pull the
   camera in along a 2D ray (never closer than 4 m, raising it instead, always 1.8 m above ground). The overpass cutaway, the sun and
   shadow box, and the crowd's shadow split follow the runner while you are on foot and go back to the car in `getIn`.
   **The bully** follows your breadcrumb trail (`Trail`, 0.5 m apart; `chaseTarget`): a clear straight line to you, else the newest

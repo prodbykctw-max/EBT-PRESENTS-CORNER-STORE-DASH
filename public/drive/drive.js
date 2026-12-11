@@ -17,7 +17,7 @@ import { RouteFrame, RunnerCar, World } from './runner.js';
 import { DriveAudio } from './audio.js';
 import { Crowd } from './crowd.js';
 import { heroSegments } from './corral.js';
-import { BODY, PROP_R, walkWorldFor, Trail, integrate, approach, wallPass, killInto, chaseTarget, wishVelocity, steerStick, camYawStep, angDiff } from './roam.js';
+import { BODY, PROP_R, walkWorldFor, Trail, integrate, approach, wallPass, killInto, chaseTarget, wishVelocity, steerStick, camYawStep, angDiff, moveKind, STICK } from './roam.js';
 import { Streetcars } from './tram.js';
 import { Signals } from './signals.js';
 import { Birds } from './birds.js';
@@ -901,9 +901,9 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   // as you run: camYawStep): drag up to run away from it, sideways to run across the screen, down to run back at it, any direction at a speed set by how far you push. A mouse drags the
   // same way; the arrow keys / WASD give the same directions. The pedals are hidden until you're in the car.
   // (Nov 11 2026, "the sensitivity when running needs to be assessed", GTA-on-a-phone feel: it was 6 / 22 / 44 px, so the whole range from standing to flat out was a 16 px wiggle and 5 px of finger shake
-  // was a 6.5 degree swing of the run. Now: nothing under 5 px, full speed from 50 px (about an eighth of a 390 px screen), the ring follows from 60 px, a gentle start to the curve (STICK.curve: t^1.5)
-  // so small moves are small, and the ring is drawn 120 px wide to match; 5 px of shake at the full push is now 4.8 degrees.)
-  const STICK = { dead: 5, full: 50, travel: 60, curve: 1.5 };
+  // was a 6.5 degree swing of the run. Then 5 / 50 / 60 px with a t^1.5 curve. Dec 11 2026, owner: "not tight enough, not responsive... wiggly wobbly": roam.js STICK, 10 px dead spot,
+  // full speed at 40 px, a straight line between, the ring follows from 55 px; snap zones and a shake filter in steerStick.)
+  // (Dec 11 2026: the stick's numbers live in roam.js STICK now (10 / 40 / 55 px, straight line), with the snap zones and shake filter: see steerStick there)
   const stickEl = document.createElement('div'); stickEl.className = 'drive-stick'; stickEl.setAttribute('aria-hidden', 'true'); stickEl.innerHTML = '<i></i>'; root.appendChild(stickEl);
   const stickKnob = stickEl.firstElementChild;
   let stick = null;   // the drag in progress: { id, ax, ay (the ring), cx, cy (the thumb), x, y (-1..1), on, q }
@@ -994,7 +994,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
 
   // --- movement: fixed 1/120 s steps (like the car), drawn between the last two steps ---
   // Speed eases toward what you're asking for: quick to get going, quick to stop, no kink at either end (a vector now: a turn is as quick as a start).
-  const MOVE = { up: [0.16, 17], down: [0.08, 34], stun: [0.12, 30] };   // [time constant s, max m/s^2]
+  const MOVE = { up: [0.16, 17], down: [0.08, 34], turn: [0.06, 52], stun: [0.12, 30] };   // [time constant s, max m/s^2] (turn: a change of direction at a run, roam.js moveKind; Dec 11 2026)
   const TURN = 16;   // rad/s: how fast a person swings round to face where he is running
   const faceMove = (m, dt) => {
     const sp = Math.hypot(m.vx, m.vy); let turn = 0;
@@ -1157,7 +1157,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
     if (BOT) botWish(wish); else wishVelocity(fv.x, fv.y, camYaw, FOOT.run, wish);
     if (me.stun > 0) wish.x = wish.y = 0;
     me.stun = Math.max(0, me.stun - dt);
-    const mv = me.stun > 0 ? MOVE.stun : Math.hypot(wish.x, wish.y) > Math.hypot(me.vx, me.vy) ? MOVE.up : MOVE.down;
+    const mv = me.stun > 0 ? MOVE.stun : MOVE[moveKind(me, wish.x, wish.y)];
     me.acc = approach(me, wish.x, wish.y, mv[0], mv[1], dt, me.heading);
     faceMove(me, dt);
     // the camera swings round with what the thumb asks for (not with where you are facing: that was a loop), as fast as you run (roam.js camYawStep)
