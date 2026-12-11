@@ -1245,9 +1245,15 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
     const sp = Math.hypot(m.vx, m.vy), fx = sp > 0.3 ? m.vx / sp : Math.cos(m.heading), fy = sp > 0.3 ? m.vy / sp : Math.sin(m.heading);
     // height: the higher of the ground under you and a step ahead, eased (a 0.32 m curb at s ~76 used to pop you up
     // in one frame, and the camera with you)
+    // (Dec 11 2026: the whole height used to be eased, so on a slope he trailed the ground: running downhill he floated up to 16 cm over it. Now he follows the slope
+    // exactly and only a step, a jump in the ground bigger than any slope covers in one frame (a curb), is eased away: zoff, at the old rates, like the cars' trail/settle)
     const here = footZ(x, y), gz = Math.max(here, footZ(x + fx * 0.35, y + fy * 0.35));
-    if (m.zs === undefined) { m.zs = gz; m.zv = 0; }
-    m.zs = smoothDamp(m.zs, gz, m, 'zv', gz > m.zs ? 0.05 : 0.08, dt);
+    if (m.zs === undefined) { m.zs = gz; m.zv = 0; m.zoff = 0; m.zg = gz; m.zx = x; m.zy = y; }
+    const dg = gz - m.zg, moved = Math.hypot(x - m.zx, y - m.zy);
+    if (Math.abs(dg) > 0.06 + 0.4 * moved) m.zoff -= dg;   // a step: he stays where he was for now, then eases onto it
+    m.zg = gz; m.zx = x; m.zy = y;
+    m.zoff = smoothDamp(m.zoff, 0, m, 'zv', m.zoff < 0 ? 0.05 : 0.08, dt);
+    m.zs = gz + m.zoff;
     m.z = m.zs;
     // stumble / shove: a quick rock that settles (sin-shaped in, eased out)
     let hp = 0, hr = 0, hs = 0;
