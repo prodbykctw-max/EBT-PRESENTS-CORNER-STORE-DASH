@@ -98,6 +98,14 @@
 .hapl { position: absolute; inset: 0; border-radius: inherit; z-index: 2; -webkit-tap-highlight-color: transparent; }
 .hapl input { position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; margin: 0; }
 .drive-skip, .drive-paused button, .drive-busted button { position: relative; }
+/* Tap areas (UX details pass, Dec 13 2026): SKIP is 33 px tall and the pause button 40, under the 44 px touch minimum.
+   An invisible strip above and below each (inset is measured inside the 1 px border) makes the hit area 45+ / 46+ px
+   tall. Nothing is drawn or moved, and no other control is near either. .hapl is the iPhone haptic switch laid over
+   the button: it grows with it, so a tap in the strip still ticks. */
+.drive-skip::after { content: ""; position: absolute; inset: -7px 0; }
+.drive-pausebtn::after { content: ""; position: absolute; inset: -4px 0; }
+.drive-skip .hapl { inset: -7px 0; }
+.drive-pausebtn .hapl { inset: -4px 0; }
 /* GSAP moves these when it's loaded (drive.js adds .gs to the root): no CSS transition or keyframes fighting it.
    Without GSAP (or with reduced motion) the rules above animate them exactly as before. */
 .drive-root.gs .drive-msg { transition: none; }
