@@ -80,7 +80,9 @@ let locked = false; document.addEventListener('pointerlockchange', () => { const
 // how turning feels: rate = full turn speed (radians a second), curve = finer near the middle, flat = sideways pushes stay level
 // a turn key starts at `soft` of the speed and builds to all of it over `build` seconds, so a tap is a nudge and a hold is a turn.
 // SPEEDS is the TURN SPEED line on the pause screen (kept on the device)
-const TURN = { rate: 1.75, tilt: 1.0, curve: 1.9, ramp: 9, stop: 24, dead: 10, full: 56, soft: 0.28, build: 0.5, flat: 0.42 }, SPEEDS = [['SLOW', 0.65], ['NORMAL', 1], ['FAST', 1.5]];
+// drag: on the phone the view also turns with your thumb as it pushes outward (radians a pixel), so a short push is a turn at once and
+// holding it keeps turning. flat: a push has to be mostly up or down before the view tilts
+const TURN = { rate: 1.95, tilt: 0.8, curve: 1.5, ramp: 18, stop: 28, dead: 8, full: 48, soft: 0.36, build: 0.25, flat: 0.85, drag: 0.004 }, SPEEDS = [['SLOW', 0.65], ['NORMAL', 1], ['FAST', 1.5]];
 let speedAt = 1; try { const v = localStorage.getItem('csd3d-turn'); if (v !== null && SPEEDS[+v]) speedAt = +v; } catch { /* private mode */ }
 const showSpeed = () => { $('spd').textContent = 'TURN SPEED: ' + SPEEDS[speedAt][0]; }; showSpeed();
 $('spd').onclick = () => { speedAt = (speedAt + 1) % SPEEDS.length; try { localStorage.setItem('csd3d-turn', speedAt); } catch { /* private mode */ } showSpeed(); };
@@ -103,7 +105,7 @@ canvas.addEventListener('mousedown', (e) => { if (S.state !== 'play' || touch) r
 // touch: the left half is the RUN stick, the right half turns; a short tap grabs what you are aiming at. No drift, three ways (owner, Dec 22):
 // the phone's own list of fingers on the glass decides what is held, so a lift it never reported lets go at the next touch; a stick's middle is
 // where the thumb landed and never slides after it; and nothing turns the view but you
-const DEAD = 13, FULL = 50, face = $('stick'), nub = face.firstElementChild, aimFace = $('aim'), aimNub = aimFace.querySelector('.nub');
+const DEAD = 8, FULL = 38, face = $('stick'), nub = face.firstElementChild, aimFace = $('aim'), aimNub = aimFace.querySelector('.nub');
 const place = (el, x, y) => { const r = 66, X = Math.max(r, Math.min(innerWidth - r, x)), Y = Math.max(r, Math.min(innerHeight - r - 24, y)); el.style.cssText = `left:${X}px;top:${Y}px;right:auto;bottom:auto;opacity:1`; };
 const knob = (el, dx, dy, full) => { const k = Math.min(1, full / Math.max(1, Math.hypot(dx, dy))); el.style.transform = `translate(${dx * k}px,${dy * k}px)`; };
 function letGo(o) { o.id = null; if (o === look) return; o.x = o.y = 0; (o === stick ? nub : aimNub).style.transform = ''; (o === stick ? face : aimFace).style.cssText = ''; }
@@ -114,14 +116,14 @@ canvas.addEventListener('touchstart', (e) => {
   if (S.state !== 'play') return; e.preventDefault(); held(e.touches);
   for (const q of e.changedTouches) { const id = q.identifier, x = q.clientX, y = q.clientY;
     if (x < innerWidth * 0.48) { letGo(stick); Object.assign(stick, { id, ox: x, oy: y }); place(face, x, y); }   // a new thumb always takes over
-    else if (y > innerHeight * (innerHeight > innerWidth ? 0.62 : 0.42)) { letGo(aim); Object.assign(aim, { id, ox: x, oy: y, t: performance.now(), far: 0 }); place(aimFace, x, y); }
+    else if (y > innerHeight * (innerHeight > innerWidth ? 0.62 : 0.42)) { letGo(aim); Object.assign(aim, { id, ox: x, oy: y, t: performance.now(), far: 0, out: 0 }); place(aimFace, x, y); }
     else Object.assign(look, { id, x, y, t: performance.now(), far: 0 }); }
 }, { passive: false });
 addEventListener('touchmove', (e) => {
   held(e.touches); if (S.state !== 'play') return; if (e.cancelable && e.target === canvas) e.preventDefault();
   for (const q of e.changedTouches) {
-    if (q.identifier === stick.id) { const dx = q.clientX - stick.ox, dy = q.clientY - stick.oy, m = Math.max(0, Math.min(1, (Math.hypot(dx, dy) - DEAD) / (FULL - DEAD))); let a = Math.atan2(dx, -dy); const near = Math.round(a / (Math.PI / 2)) * (Math.PI / 2); if (Math.abs(a - near) < 0.26) a = near; stick.x = Math.sin(a) * m; stick.y = Math.cos(a) * m; knob(nub, dx, dy, FULL); }
-    else if (q.identifier === aim.id) { const dx = q.clientX - aim.ox, dy = q.clientY - aim.oy, m = Math.hypot(dx, dy), v = Math.pow(Math.max(0, Math.min(1, (m - TURN.dead) / (TURN.full - TURN.dead))), TURN.curve) / Math.max(1, m); aim.far = Math.max(aim.far, m); aim.x = dx * v; aim.y = Math.abs(dy) < Math.abs(dx) * TURN.flat ? 0 : -dy * v; knob(aimNub, dx, dy, TURN.full); }
+    if (q.identifier === stick.id) { const dx = q.clientX - stick.ox, dy = q.clientY - stick.oy, m = Math.max(0, Math.min(1, (Math.hypot(dx, dy) - DEAD) / (FULL - DEAD))); let a = Math.atan2(dx, -dy); const near = Math.round(a / (Math.PI / 2)) * (Math.PI / 2), o = Math.abs(a - near); if (o < 0.42) a = near + Math.sign(a - near) * Math.max(0, o - 0.14) * 1.5;   /* nearly straight is straight, and it eases out of that: no jump */ stick.x = Math.sin(a) * m; stick.y = Math.cos(a) * m; knob(nub, dx, dy, FULL); }
+    else if (q.identifier === aim.id) { const dx = q.clientX - aim.ox, dy = q.clientY - aim.oy, m = Math.hypot(dx, dy), v = Math.pow(Math.max(0, Math.min(1, (m - TURN.dead) / (TURN.full - TURN.dead))), TURN.curve) / Math.max(1, m); aim.far = Math.max(aim.far, m); aim.x = dx * v; const way = Math.sign(dx), was = way === Math.sign(aim.out) ? Math.abs(aim.out) : 0, now = Math.min(TURN.full, Math.abs(dx)); if (now > Math.max(was, 3)) { if (Math.abs(dx) > Math.abs(dy) * 0.6) S.yaw -= way * (now - Math.max(was, 3)) * TURN.drag * SPEEDS[speedAt][1]; aim.out = way * now; } else if (now < was - 14) aim.out = way * (now + 14); aim.y = Math.abs(dy) < Math.abs(dx) * TURN.flat ? 0 : -dy * v; knob(aimNub, dx, dy, TURN.full); }
     else if (q.identifier === look.id) { const dx = q.clientX - look.x, dy = q.clientY - look.y; look.far += Math.hypot(dx, dy); look.x = q.clientX; look.y = q.clientY; turn(dx, dy * 0.8, 0.0068 * SPEEDS[speedAt][1]); } }
 }, { passive: false });
 const lift = (e) => { if (S.state === 'play' && e.type === 'touchend') for (const q of e.changedTouches) if ((q.identifier === aim.id && aim.far < 9 && performance.now() - aim.t < 260) || (q.identifier === look.id && look.far < 12 && performance.now() - look.t < 320)) grab(); held(e.touches); };
@@ -200,7 +202,7 @@ export function tick(dt, mv) {
     S.secs += dt; let x = 0, y = 0, sp;
     if (mv) { x = mv.x; y = mv.y; sp = Math.min(1, Math.hypot(x, y)) * M.YOU.run * S.scale; } else { const k = (a, b) => (keys.has(a) || keys.has(b) ? 1 : 0); steer(dt); x = k('KeyD', 'KeyD') - k('KeyA', 'KeyA') + stick.x + pad.lx; y = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown') + stick.y + pad.ly; const m = Math.min(1, Math.hypot(x, y)); sp = stick.id !== null || pad.lx || pad.ly ? m * M.YOU.run : m * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? M.YOU.walk : M.YOU.run); }
     const m = Math.hypot(x, y), a = mv ? mv.yaw : S.yaw, you = S.you; let tx = 0, tz = 0; if (m > 0.01) { const c = Math.cos(a), s = Math.sin(a), ux = x / m, uy = y / m; tx = (ux * c - uy * s) * sp; tz = (-ux * s - uy * c) * sp; }
-    const ac = Math.min(1, dt * (m > 0.01 ? 13 : 17)); you.vx += (tx - you.vx) * ac; you.vz += (tz - you.vz) * ac; const ox = you.x, oz = you.z; you.x += you.vx * dt; you.z += you.vz * dt; M.collide(you, M.YOU.r); folk.push(you, M.YOU.r); you.dx = you.x - ox; you.dz = you.z - oz; you.speed = Math.hypot(you.dx, you.dz) / Math.max(dt, 1e-4);
+    const ac = 1 - Math.exp(-dt * (m > 0.01 ? 22 : 26)); you.vx += (tx - you.vx) * ac; you.vz += (tz - you.vz) * ac; const ox = you.x, oz = you.z; you.x += you.vx * dt; you.z += you.vz * dt; M.collide(you, M.YOU.r); folk.push(you, M.YOU.r); M.easeBy(you, ox, oz, tx, tz, dt); you.dx = you.x - ox; you.dz = you.z - oz; you.speed = Math.hypot(you.dx, you.dz) / Math.max(dt, 1e-4);
     bob += you.speed * dt; if (bob - stepAt > (you.speed > 3 ? 1.35 : 0.85)) { stepAt = bob; snd.step(you.speed > 3); }
     folk.step(dt, you, S.bully, S.chat?.p); chatTick(dt); if (S.state !== 'play') return;
     if (!S.hold) { const c = S.bully.step(dt, you, S.got, S.scale); if (S.bully.entered) { S.bully.entered = false; snd.door(); say('HE JUST WALKED IN.', 2.4); } if (S.bully.spotted) { S.bully.spotted = false; if (S.secs - (S.sp0 || -99) > 9 || S.secs < 2) { S.sp0 = S.secs; snd.spotted(); say(S.bully.sees ? 'HE SEES YOU. RUN.' : 'HE HEARD YOU.', 1.8); } } if (S.bully.quit) { S.bully.quit = false; say('YOU LOST HIM.', 1.8); } if (c === 'caught') { finish(false); return; } }
@@ -225,7 +227,7 @@ function hudFrame() {
 }
 function flatCamera() {
   if (S.state === 'title' || S.state === 'load') { const k = S.t * 0.05; rig.position.set(0, 0, 0); camera.position.set(8.7 - Math.sin(k) * 0.25, 1.6, 9.8); camera.rotation.set(0.02, Math.PI / 2 - 0.1 + Math.sin(S.t * 0.11) * 0.035, 0, 'YXZ'); return; }
-  const b = Math.min(1, S.you.speed / 4), p = bob * (Math.PI / 1.1); rig.position.set(S.you.x, 0, S.you.z); rig.rotation.y = 0; camera.position.set(Math.cos(p) * 0.012 * b * Math.cos(S.yaw), M.EYE + Math.sin(p * 2) * 0.017 * b, -Math.cos(p) * 0.012 * b * Math.sin(S.yaw)); camera.rotation.set(S.pitch, S.yaw, Math.cos(p) * 0.0022 * b, 'YXZ');
+  const b = Math.min(1, S.you.speed / 4), p = bob * (Math.PI / 1.1); rig.position.set(S.you.x, 0, S.you.z); rig.rotation.y = 0; camera.position.set(0, M.EYE + Math.sin(p * 2) * 0.007 * b, 0); camera.rotation.set(S.pitch, S.yaw, 0, 'YXZ');   // a small step up and down only: swaying and rolling read as drunk (owner)
 }
 /** skip what can't be seen: too far into the dark, facing away, or behind a shelf (the shelves reach the ceiling, so a clear line on the floor
  *  plan is the whole test; it is made from a little to each side of you too, so nothing appears late) */

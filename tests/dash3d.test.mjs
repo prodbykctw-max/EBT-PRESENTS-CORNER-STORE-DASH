@@ -71,3 +71,9 @@ test('the bucket and the wet sign leave every place on the bread shelf open', ()
 test('the food glow swells slowly and softly, never a flash', async () => {
   const src = readFileSync(new URL('../public/dash3d/glow.js', import.meta.url), 'utf8'); const hz = +src.match(/swell: ([\d.]+)/)[1], amp = +src.match(/0\.9 \+ ([\d.]+) \* Math\.sin/)[1]; assert.ok(hz <= 0.5 && amp <= 0.1);
 });
+test('moving is not a struggle: corners let you round, walls let you slide, and you still never end up in a shelf', () => {
+  const go = (x, z, vx, vz, sec) => { const p = { x, z }, dt = 1 / 60; for (let t = 0; t < sec; t += dt) { const ox = p.x, oz = p.z; p.x += vx * dt; p.z += vz * dt; M.collide(p, M.YOU.r); M.easeBy(p, ox, oz, vx, vz, dt); for (const b of M.SOLIDS) assert.ok(!(p.x > b.x0 + 0.01 && p.x < b.x1 - 0.01 && p.z > b.z0 + 0.01 && p.z < b.z1 - 0.01), b.id); } return p; };
+  for (const off of [0.1, 0.25, 0.4]) { const f = M.FIXTURES.find((q) => q.id === 'juice'), p = go(15.8, f.z0 + off, -4.25, 0, 2); assert.ok(p.x < 13, `clips the corner by ${off}: got to ${p.x}`); }
+  const f = M.FIXTURES.find((q) => q.id === 'juice'), a = Math.PI / 4, q = go(5, f.z1 + M.YOU.r, 4.25 * Math.cos(a), -4.25 * Math.sin(a), 1); assert.ok(q.x - 5 > 3.2, 'slide ' + (q.x - 5)); const head = go(9.5, f.z1 + 1, 0, -4.25, 1.5); assert.ok(Math.abs(head.x - 9.5) < 0.1, 'straight into a shelf stays put');
+  const r = rng(9), p = { x: 16, z: 20 }; let an = 0; for (let i = 0; i < 40000; i++) { if (i % 30 === 0) an = r() * 6.283; const ox = p.x, oz = p.z, vx = Math.cos(an) * 4.25, vz = Math.sin(an) * 4.25; p.x += vx / 60; p.z += vz / 60; M.collide(p, M.YOU.r); M.easeBy(p, ox, oz, vx, vz, 1 / 60); assert.ok(Math.hypot(p.x - ox, p.z - oz) < 0.08); for (const b of M.SOLIDS) assert.ok(!(p.x > b.x0 + 0.01 && p.x < b.x1 - 0.01 && p.z > b.z0 + 0.01 && p.z < b.z1 - 0.01)); }
+});

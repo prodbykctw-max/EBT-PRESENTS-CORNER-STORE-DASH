@@ -26,7 +26,7 @@ void main(){
   pass(m, target) { this.q.material = m; this.r.setRenderTarget(target); this.r.render(this.sc, this.cam); }
   render(scene, camera, { time = 0, dt = 1 / 60, soft = 0, dim = 1, red = 0 } = {}) {
     // how far the picture moved since the last frame, in screen widths: the blur streaks along it
-    const p = camera.getWorldDirection(new THREE.Vector3()), l = this.last || p, yaw = Math.atan2(p.x, p.z) - Math.atan2(l.x, l.z), tv = 2 * Math.tan(camera.fov * Math.PI / 360), k = 0.4 * Math.min(1.5, (1 / 60) / Math.max(dt, 0.004)); this.last = p; this.mv.set(Math.atan2(Math.sin(yaw), Math.cos(yaw)) / (tv * camera.aspect), (p.y - l.y) / tv).multiplyScalar(k).clampLength(0, 0.03);
+    const p = camera.getWorldDirection(new THREE.Vector3()), l = this.last || p, yaw = Math.atan2(p.x, p.z) - Math.atan2(l.x, l.z), tv = 2 * Math.tan(camera.fov * Math.PI / 360), k = 0.1 * Math.min(1.5, (1 / 60) / Math.max(dt, 0.004)); this.last = p; this.mv.set(Math.atan2(Math.sin(yaw), Math.cos(yaw)) / (tv * camera.aspect), (p.y - l.y) / tv).multiplyScalar(k).clampLength(0, 0.007);
     this.r.setRenderTarget(this.a); this.r.render(scene, camera);
     this.pre.uniforms.t.value = this.a.texture; this.pre.uniforms.px.value.set(1 / this.w, 1 / this.h); this.pass(this.pre, this.b);
     for (let i = 0; i < (this.low ? 1 : 2); i++) { const k = i ? 2.4 : 1; this.blur.uniforms.t.value = this.b.texture; this.blur.uniforms.d.value.set(k / this.b.width, 0); this.pass(this.blur, this.c); this.blur.uniforms.t.value = this.c.texture; this.blur.uniforms.d.value.set(0, k / this.b.height); this.pass(this.blur, this.b); }

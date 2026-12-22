@@ -95,6 +95,16 @@ export function collide(p, r) {
   }
   return p;
 }
+const open = (x, z, r) => { if (x < r || z < r || x > W - r || z > D - r) return false; for (const b of SOLIDS) { const cx = Math.max(b.x0, Math.min(b.x1, x)), cz = Math.max(b.z0, Math.min(b.z1, z)); if ((x - cx) ** 2 + (z - cz) ** 2 < r * r - 1e-6) return false; } return true; };
+/** after a step was stopped by a shelf: slide along it without losing most of your speed, and when only a corner is in the way, step round it.
+ *  p has already moved and been pushed out; (ox, oz) is where it was, (vx, vz) the speed you asked for. So a push is never a dead stop at an aisle's mouth */
+export function easeBy(p, ox, oz, vx, vz, dt, r = YOU.r) {
+  const sp = Math.hypot(vx, vz), want = sp * dt; if (sp < 0.8 || dt <= 0) return p; const mx = p.x - ox, mz = p.z - oz, got = Math.hypot(mx, mz), ux = vx / sp, uz = vz / sp;
+  if (got > want * 0.93 || open(ox + ux * 0.12, oz + uz * 0.12, r)) return p;   // nothing in the way
+  if (got > want * 0.3) { const k = want * (0.35 + 0.65 * Math.sqrt(got / want)) / got; p.x = ox + mx * k; p.z = oz + mz * k; return collide(p, r); }
+  let best = 0; for (let d = 0.08; d <= 0.72 && !best; d += 0.08) for (const s of [1, -1]) { const sx = ox - uz * d * s, sz = oz + ux * d * s; if (open(sx, sz, r) && open(sx + ux * 0.4, sz + uz * 0.4, r)) { best = s; break; } }
+  if (best) { p.x = ox - uz * best * want * 0.85; p.z = oz + ux * best * want * 0.85; collide(p, r); } return p;
+}
 /** does the straight line a -> b clear every box in list (grown by pad)? */
 export function clearLine(ax, az, bx, bz, list = TALL, pad = 0) {
   const dx = bx - ax, dz = bz - az;
