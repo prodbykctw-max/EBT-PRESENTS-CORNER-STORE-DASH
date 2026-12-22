@@ -1,0 +1,175 @@
+// Corner Store Dash 3D: the store in first person, one page for phone, computer and Meta Quest (vr.js). The map and the rules are map.js, the
+// building is store.js + art.js, the camcorder is post.js. Look: the "Midnight Video" reel the owner sent (Dec 22 2026), our store, our food.
+import * as THREE from '../drive/vendor/three.module.min.js';
+import { GLTFLoader } from '../drive/vendor/GLTFLoader.js';
+import { MeshoptDecoder } from '../drive/vendor/meshopt_decoder.module.js';
+import { makeBullyMaterial, makeRunClip, makeStandClip, addArmSwing, ARMS, MODEL_H } from '../drive/people.js';
+import { useAtlas } from '../store3d/products.js';
+import { pickupGeometry } from '../store3d/pickups.js';
+import * as A from './art.js';
+import * as M from './map.js';
+import { Store, U, SHAPES, Buf, material } from './store.js';
+import { Tape } from './post.js';
+import { Sound } from './sound.js';
+import { Headset } from './vr.js';
+
+const $ = (i) => document.getElementById(i), Q = new URLSearchParams(location.search), touch = matchMedia('(pointer: coarse)').matches || Q.has('touch'), QA = Q.has('qa');
+const BULLY_H = 1.9, HAND_T = 2.1, REACH = 1.75;
+const canvas = $('gl');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { $('start').innerHTML = '<span>NO 3D HERE</span>'; $('keys').textContent = 'This browser has 3D graphics turned off.'; throw e; }
+renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.setClearColor(0x000000);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0); scene.fog = new THREE.FogExp2(0x000000, 1 / 15);
+const camera = new THREE.PerspectiveCamera(66, 1, 0.04, 60), rig = new THREE.Group(); rig.add(camera); scene.add(rig);
+const hemi = new THREE.HemisphereLight(0xfff8f2, 0x3a3630, 1), sun = new THREE.DirectionalLight(0xfff6ee, 1); sun.position.set(0.3, 3, 0.8); scene.add(hemi, sun, sun.target);
+const tape = new Tape(renderer, { samples: touch ? 2 : 4, low: touch }), snd = new Sound(), store = new Store(scene, (p) => prog(p * 0.8));
+const S = window.__dash = { state: 'load', t: 0, secs: 0, you: { x: 12.6, z: 10.35, speed: 0 }, yaw: Math.PI / 2, pitch: -0.05, items: [], got: 0, pts: 0, combo: 0, last: -99, bully: new M.Bully(), scale: 1, flash: false, hold: false, ready: false, near: 0 };
+const prog = (p) => { $('start').style.setProperty('--p', Math.round(p * 100) + '%'); };
+let quality = Math.min(devicePixelRatio || 1, touch ? 1.4 : 1.5);
+function size() { const w = innerWidth, h = innerHeight; if (renderer.xr.isPresenting) return; renderer.setPixelRatio(quality); renderer.setSize(w, h, false); tape.size(Math.round(w * quality), Math.round(h * quality)); camera.aspect = w / h; const hf = 60 * Math.PI / 180, v = 2 * Math.atan(Math.tan(hf / 2) / camera.aspect) * 180 / Math.PI; camera.fov = Math.max(64, Math.min(84, v)); camera.updateProjectionMatrix(); }
+addEventListener('resize', size); size();
+
+// ---- the food you came for ----
+const one = (n) => { const c = document.createElement('canvas'); c.width = c.height = 768; return c; };
+async function labelTex(name) { const i = A.ALL.findIndex((p) => p.name === name), c = one(), g = c.getContext('2d'), r = i % A.COLS, k = Math.floor(i / A.COLS); A.drawLabel(g, i, 768); return [A.texture(c), A.ALL[i]]; }
+function shape(t, size, map) { const b = new Buf(); b.add(t, 0, 0, 0, 0, size, [0, 0, 1], [1, 1, 1], 0); return new THREE.Mesh(b.geometry(), material(map)); }
+const dress = (g) => { const n = g.attributes.position.count; if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); else if (g.attributes.color.itemSize === 4) g.deleteAttribute('color'), g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); g.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(n), 1)); return g; };
+async function buildItems(loader) {
+  const white = document.createElement('canvas'); white.width = white.height = 4; const wg = white.getContext('2d'); wg.fillStyle = '#fff'; wg.fillRect(0, 0, 4, 4); const wt = A.texture(white);
+  let glb = {}; try { const f = await loader.loadAsync(new URL('../store3d/items/items.glb', import.meta.url).href); f.scene.updateMatrixWorld(true); f.scene.traverse((o) => { if (o.isMesh) glb[o.name] = o; }); } catch (e) { console.warn('items.glb', e); }
+  const scan = (name, h) => { const o = glb[name]; if (!o) return null; const g = dress(o.geometry), m = new THREE.Mesh(g, material(o.material.map || wt)); m.matrixAutoUpdate = true; o.matrixWorld.decompose(m.position, m.quaternion, m.scale); const q = new THREE.Group(); q.add(m); const bb = new THREE.Box3().setFromObject(q), s = h / (bb.max.y - bb.min.y), c = bb.getCenter(new THREE.Vector3()); m.position.sub(new THREE.Vector3(c.x, bb.min.y, c.z)); q.scale.setScalar(s); const w = new THREE.Group(); w.add(q); return w; };
+  const lab = async (n, sh, k = 1) => { const [t, p] = await labelTex(n); return shape(SHAPES[sh || p.shape], p.size.map((v) => v * k), t); };
+  useAtlas({ cell: () => [0, 0, 1, 1] }); const roast = new THREE.Mesh(dress(pickupGeometry('roastChicken')), material(wt)), rice = new THREE.Group(), r1 = await lab('UNCLE RAY', 'bag', 1.02), b1 = scan('beans', 0.125) || await lab('RED RIVER'); r1.position.x = -0.07; b1.position.set(0.12, 0, 0.05); rice.add(r1, b1);
+  const wrap = (o, s = 1) => { const g = new THREE.Group(); o.scale.multiplyScalar(s); g.add(o); return g; };
+  const models = { APPLE: wrap(scan('apple', 0.115) || shape(SHAPES.sphere, [0.12, 0.11, 0.12], wt)), MILK: wrap(await lab('CLOUD 9', 'jug', 1.1)), LEMONADE: wrap(await lab('STAND UP', 'bottle', 1.15)), CHIPS: wrap(await lab('LAYD BACK', 'bag', 1.1)), BREAD: wrap(await lab('WONDA', 'loaf', 1.05)), CHICKEN: wrap(roast, 1.1), 'RICE & BEANS': wrap(rice) };
+  // each stands on its shelf with a yellow E.B.T card under it
+  const tagG = new Buf(); const [u, v, w, h] = A.SIGNS.tag; tagG.box(-0.062, -0.062, 0, 0.062, 0.062, 0.004, [u, v, u + w, v + h], [1, 1, 1], { glow: 0.35, faces: 'fs' }); const tg = tagG.geometry();
+  S.models = models; S.tags = {}; for (const k in models) { const g = models[k], bb = new THREE.Box3().setFromObject(g); g.userData.h = bb.max.y; g.userData.c = bb.getCenter(new THREE.Vector3()); g.userData.r = bb.getSize(new THREE.Vector3()).length() / 2; g.visible = false; scene.add(g); const t = new THREE.Mesh(tg, store.mat.sign); t.visible = false; scene.add(t); S.tags[k] = t; }
+}
+const boost = (g, v) => g.traverse((o) => { if (o.material?.uniforms?.uBoost) o.material.uniforms.uBoost.value = v; });
+
+// ---- him ----
+async function buildBully(loader) {
+  const f = await loader.loadAsync(new URL('../drive/character.glb', import.meta.url).href), o = f.scene, walk = f.animations.find((a) => a.name === 'walk'); o.scale.setScalar(BULLY_H / MODEL_H);
+  o.traverse((m) => { if (m.isMesh) { m.frustumCulled = false; const s = m.material; m.material = makeBullyMaterial(new THREE.MeshLambertMaterial({ map: s.map, side: s.side })); } });
+  const mixer = new THREE.AnimationMixer(o), act = {}; for (const [k, c] of [['stand', makeStandClip(walk)], ['walk', addArmSwing(walk, o, ARMS.walk)], ['run', addArmSwing(makeRunClip(walk), o, ARMS.run)]]) { act[k] = mixer.clipAction(c); act[k].play(); act[k].setEffectiveWeight(k === 'stand' ? 1 : 0); }
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 2, 32, 32, 31); q.addColorStop(0, 'rgba(0,0,0,.85)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64);
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.015; scene.add(o, sh); S.him = { o, mixer, act, sh, w: [1, 0, 0], ph: 0 };
+}
+function drawBully(dt) {
+  const h = S.him, b = S.bully; if (!h) return; h.o.position.set(b.x, 0, b.z); h.o.rotation.y = b.yaw; h.sh.position.x = b.x; h.sh.position.z = b.z;
+  const v = b.v, run = Math.max(0, Math.min(1, (v - 1.8) / 1.0)), mv = Math.min(1, v / 0.6), w = [1 - mv, mv * (1 - run), mv * run]; ['stand', 'walk', 'run'].forEach((k, i) => { h.w[i] += (w[i] - h.w[i]) * Math.min(1, dt * 9); h.act[k].setEffectiveWeight(h.w[i]); h.act[k].setEffectiveTimeScale(k === 'stand' ? 1 : 1); });
+  const plant = run > 0.5 ? 2.45 : 1.25; h.mixer.update(dt * Math.min(2, Math.max(0.35, v / plant))); const p0 = h.ph; h.ph += v * dt; if (Math.floor(p0 / 0.95) !== Math.floor(h.ph / 0.95) && S.state === 'play') { const dx = b.x - S.you.x, dz = b.z - S.you.z, d = Math.hypot(dx, dz); snd.hisStep(d, Math.max(-1, Math.min(1, (dx * Math.cos(S.yaw) - dz * Math.sin(S.yaw)) / Math.max(1, d)))); }
+  const [on, fl] = store.light(b.x, b.z), L = 0.12 + (on + fl * U.uFlick.value) * 0.95; hemi.intensity += (L * 2.3 - hemi.intensity) * Math.min(1, dt * 6); sun.intensity = hemi.intensity * 0.9; sun.position.set(b.x + (camera.matrixWorld.elements[12] - b.x) * 0.25, 3, b.z + (camera.matrixWorld.elements[14] - b.z) * 0.25); sun.target.position.set(b.x, 1.1, b.z);
+}
+
+// ---- input ----
+const keys = new Set(), stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, look = { id: null, x: 0, y: 0 };
+const KEYS = touch ? [['LEFT THUMB', 'RUN'], ['RIGHT THUMB', 'LOOK'], ['TAP', 'GRAB FOOD']] : [['MOUSE', 'LOOK'], ['WASD', 'WALK'], ['SHIFT', 'RUN'], ['CLICK', 'GRAB'], ['F', 'FLASHLIGHT'], ['ESC', 'PAUSE']];
+$('keys').innerHTML = KEYS.map(([a, b]) => `<span><b>${a}</b>${b}</span>`).join('');
+addEventListener('keydown', (e) => { if (e.repeat) return; keys.add(e.code); if (S.state === 'play') { if (e.code === 'KeyF') light(); if (e.code === 'KeyE' || e.code === 'Space') { e.preventDefault(); grab(); } if (e.code === 'Escape' || e.code === 'KeyP') pause(); if (e.code.startsWith('Arrow')) e.preventDefault(); } });
+addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); if (S.state === 'play' && !renderer.xr.isPresenting) pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && S.state === 'play' && !renderer.xr.isPresenting) pause(); if (document.hidden) snd.c?.suspend(); else if (snd.on) snd.c?.resume(); });
+const lock = () => { if (!touch && canvas.requestPointerLock) { try { const p = canvas.requestPointerLock(); p?.catch?.(() => {}); } catch { /* the mouse still looks around while a button is held */ } } };
+let locked = false; document.addEventListener('pointerlockchange', () => { const was = locked; locked = document.pointerLockElement === canvas; if (was && !locked && S.state === 'play') pause(); });
+const turn = (dx, dy, k) => { S.yaw -= dx * k; S.pitch = Math.max(-1.2, Math.min(1.1, S.pitch - dy * k)); };
+addEventListener('mousemove', (e) => { if (S.state === 'play' && !touch && (locked || e.buttons)) turn(Math.max(-120, Math.min(120, e.movementX)), Math.max(-120, Math.min(120, e.movementY)), 0.0021); });
+canvas.addEventListener('mousedown', (e) => { if (S.state !== 'play' || touch) return; if (!locked) lock(); if (e.button === 0) grab(); });
+// touch: the left half is the stick (it starts where your thumb lands), the right half looks; a short tap grabs what you are aiming at
+const DEAD = 9, FULL = 46, face = $('stick'), nub = face.firstElementChild;
+canvas.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && !Q.has('touch')) return; if (S.state !== 'play') return; e.preventDefault(); if (e.clientX < innerWidth * 0.48 && stick.id === null) { Object.assign(stick, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 }); face.style.cssText = `left:${e.clientX}px;top:${e.clientY}px;bottom:auto;opacity:1`; } else if (look.id === null) Object.assign(look, { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), far: 0 }); try { canvas.setPointerCapture(e.pointerId); } catch { /* a synthetic touch */ } });
+canvas.addEventListener('pointermove', (e) => { if (e.pointerId === stick.id) { let dx = e.clientX - stick.ox, dy = e.clientY - stick.oy; const d = Math.hypot(dx, dy); if (d > FULL + 14) { stick.ox += dx * (1 - (FULL + 14) / d); stick.oy += dy * (1 - (FULL + 14) / d); dx = e.clientX - stick.ox; dy = e.clientY - stick.oy; face.style.left = stick.ox + 'px'; face.style.top = stick.oy + 'px'; } const m = Math.max(0, Math.min(1, (Math.hypot(dx, dy) - DEAD) / (FULL - DEAD))); let a = Math.atan2(dx, -dy); const near = Math.round(a / (Math.PI / 2)) * (Math.PI / 2); if (Math.abs(a - near) < 0.26) a = near; stick.x = Math.sin(a) * m; stick.y = Math.cos(a) * m; const k = Math.min(1, (FULL) / Math.max(1, Math.hypot(dx, dy))); nub.style.transform = `translate(${dx * k}px,${dy * k}px)`; } else if (e.pointerId === look.id) { const dx = e.clientX - look.x, dy = e.clientY - look.y; look.far += Math.hypot(dx, dy); look.x = e.clientX; look.y = e.clientY; turn(dx, dy * 0.8, 0.0062 * Math.min(1.25, 700 / Math.max(innerWidth, innerHeight) + 0.35)); } });
+const up = (e) => { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; nub.style.transform = ''; face.style.cssText = ''; } else if (e.pointerId === look.id) { if (look.far < 12 && performance.now() - look.t < 320) grab(); look.id = null; } };
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); for (const n of ['contextmenu', 'gesturestart', 'dblclick']) document.addEventListener(n, (e) => e.preventDefault());
+const light = () => { S.flash = !S.flash; $('light').classList.toggle('on', S.flash); snd.tick(); };
+$('light').onclick = light; $('grab').onpointerdown = (e) => { e.preventDefault(); grab(); }; $('tpause').onclick = () => pause();
+
+// ---- the run ----
+const fmt = (s) => { s = Math.floor(s); return `SP ${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+let msgT = 0; const say = (t, sec = 2.6) => { S.say = t; $('msg').textContent = t; $('msg').classList.toggle('on', !!t); msgT = sec; vr.dirty = true; };
+function drawList() { $('list').innerHTML = `<b>E.B.T LIST ${S.got}/${S.items.length}</b>` + S.items.map((i) => `<span class="${i.got ? 'got' : ''}">${i.id}</span>`).join(''); $('score').textContent = 'SCORE ' + String(S.pts).padStart(5, '0'); vr.dirty = true; }
+const mode = (m, i) => { $('mode').textContent = m; $('ico').className = i; S.modeText = m; $('hud').classList.toggle('off', m !== 'PLAY'); vr.dirty = true; };
+export function begin(seed) {
+  const r = seed === undefined ? Math.random : ((s) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; })(seed);
+  Object.assign(S, { state: 'play', secs: 0, got: 0, pts: 0, combo: 0, comboMax: 1, last: -99, held: null, near: 0, flash: false, items: M.placeItems(r), yaw: 0, pitch: -0.04 }); Object.assign(S.you, { x: M.SPAWN.x, z: M.SPAWN.z, speed: 0, vx: 0, vz: 0 }); S.bully.rand = r; S.bully.reset(); S.bully.spotted = false; $('light').classList.remove('on');
+  for (const it of S.items) { const g = S.models[it.id], t = S.tags[it.id]; scene.attach(g); g.position.set(it.x, it.y, it.z); g.quaternion.identity(); g.rotation.set(0, (it.x * 7 % 1 - 0.5) * 0.3, 0); g.scale.setScalar(1); g.visible = true; t.visible = true; t.position.set(it.x + 0.19, it.y + 0.065, it.z + 0.05); t.rotation.set(-0.12, -0.1, 0); boost(g, 0.28); it.top = it.y + g.userData.h * 0.55; }
+  for (const id of ['title', 'pause', 'end']) $(id).hidden = true; $('hud').classList.add('live'); $('touch').hidden = !touch || renderer.xr.isPresenting; $('card').classList.remove('on'); for (const p of store.pads) p.visible = false; mode('PLAY', 'play'); drawList(); say('GRAB EVERYTHING ON THE LIST. HE\'S IN THE BACK.', 4.5); vr.reset?.();
+}
+function start() { snd.start(); lock(); begin(Q.has('seed') ? +Q.get('seed') : undefined); }
+function pause() { if (S.state !== 'play') return; S.state = 'pause'; keys.clear(); stick.x = stick.y = 0; document.exitPointerLock?.(); $('pause').hidden = false; $('touch').hidden = true; mode('PAUSE', 'pause'); $('resume').focus({ preventScroll: true }); }
+function resume() { if (S.state !== 'pause') return; S.state = 'play'; $('pause').hidden = true; $('touch').hidden = !touch; mode('PLAY', 'play'); snd.start(); lock(); }
+$('start').onclick = start; $('resume').onclick = resume; $('retry').onclick = start; $('again').onclick = start; $('snd').onclick = () => { snd.start(); snd.set(!snd.on); $('snd').textContent = 'SOUND: ' + (snd.on ? 'ON' : 'OFF'); };
+/** the item you could grab right now: close enough and roughly where you are looking (or near a hand, in the headset) */
+const _v = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3();
+function target() { camera.getWorldPosition(_e); camera.getWorldDirection(_d); let best = null, bs = 0; for (const it of S.items) { if (it.got) continue; _v.set(it.x, it.top, it.z).sub(_e); const flat = Math.hypot(_v.x, _v.z), d = _v.length(); if (flat > REACH + 0.25) continue; const c = _v.dot(_d) / d, s = c - d * 0.1; if (c > (touch ? 0.62 : 0.8) && (!best || s > bs)) { best = it; bs = s; } } return best; }
+export function take(it, from) {
+  if (!it || it.got || S.state !== 'play') return false; it.got = true; S.got++; S.combo = S.secs - S.last < M.SCORE.combo ? Math.min(M.SCORE.comboMax, S.combo + 1) : 1; S.last = S.secs; S.comboMax = Math.max(S.comboMax, S.combo); const p = it.pts * S.combo; S.pts += p; snd.grab(S.got); navigator.vibrate?.(25);
+  if (S.held) stow(); const g = S.models[it.id]; S.tags[it.id].visible = false; S.held = { it, g, t: 0, from, p }; (from || camera).attach(g); S.p0 = g.position.clone(); S.q0 = g.quaternion.clone(); boost(g, 0.5); card(it, p); drawList();
+  if (S.got === S.items.length) { for (const q of store.pads) q.visible = true; say('THAT\'S EVERYTHING. GET TO A REGISTER.', 4); }
+  return true;
+}
+function stow() { if (!S.held) return; S.held.g.visible = false; scene.attach(S.held.g); S.held = null; $('card').classList.remove('on'); $('hud').classList.remove('card'); S.cardLines = null; vr.dirty = true; }
+const grab = () => take(target());
+let typed = null;
+function card(it, p) { const L = [['em', `ITEM INFO · ${it.code}`], ['strong', it.id], ['em', `E.B.T APPROVED · ${fmt(S.secs).slice(3)}`], ['hr', ''], ['div', 'AISLE', it.sec], ['div', 'SIZE', it.size], ['div', 'KIND', it.note], ['div', 'PTS', `+${p}${S.combo > 1 ? '  COMBO x' + S.combo : ''}`]]; S.cardLines = L; typed = { L, n: 0, total: L.reduce((a, l) => a + (l[2] ?? l[1]).length, 0) }; $('card').innerHTML = L.map((l) => (l[0] === 'hr' ? '<hr>' : l[0] === 'div' ? `<div><u>${l[1]}</u><s style="text-decoration:none"></s></div>` : `<${l[0]}></${l[0]}>`)).join(''); $('card').classList.add('on'); $('hud').classList.add('card'); vr.dirty = true; }
+function typeOn(dt) { if (!typed) return; typed.n += dt * 95; let left = Math.floor(typed.n); const k = $('card').children; typed.L.forEach((l, i) => { if (l[0] === 'hr') return; const s = l[2] ?? l[1], q = s.slice(0, Math.max(0, left)), e = l[0] === 'div' ? k[i].lastElementChild : k[i]; if (e.textContent !== q) e.textContent = q; left -= s.length; }); if (typed.n > typed.total) typed = null; }
+function finish(won) {
+  S.state = won ? 'won' : 'caught'; stow(); document.exitPointerLock?.(); $('touch').hidden = true; $('tip').classList.remove('on'); $('arrow').style.opacity = 0; say('', 0); mode('STOP', 'stop'); (won ? snd.win : snd.lose).call(snd); navigator.vibrate?.(won ? [30, 60, 30] : 180);
+  const f = M.finalScore(S.pts, S.secs), total = won ? f.items + f.checkout + f.speed : f.items; let best = 0; try { best = +localStorage.getItem('csd3d-best') || 0; if (total > best) localStorage.setItem('csd3d-best', total); } catch { /* private mode */ }
+  const n = (v) => v.toLocaleString('en-US'), rows = won ? [['ITEMS', n(f.items)], ['CHECKOUT', n(f.checkout)], ['SPEED BONUS', n(f.speed)]] : [['ITEMS', `${S.got} OF ${S.items.length}`]]; rows.push(['SCORE', n(total), 1], ['BEST', n(Math.max(best, total))]);
+  S.end = { won, head: won ? 'YOU MADE IT' : 'CAUGHT', sub: won ? `BAGGED AND GONE IN ${fmt(S.secs).slice(5)}.` : ['HE TOOK THE BAG. AGAIN.', 'SO CLOSE TO DINNER.', 'HE HEARD YOU RUNNING.'][S.got % 3], rows }; $('eh').textContent = S.end.head; $('es').textContent = S.end.sub; $('er').innerHTML = rows.map(([a, b, t]) => `<dt class="${t ? 'tot' : ''}">${a}</dt><dd class="${t ? 'tot' : ''}">${b}</dd>`).join('');
+  setTimeout(() => { if (S.state === 'won' || S.state === 'caught') { $('end').hidden = false; $('retry').focus({ preventScroll: true }); } }, QA ? 0 : 900); vr.dirty = true;
+}
+let bob = 0, stepAt = 0, heartT = 0, red = 0; const HP = new THREE.Vector3(), HR = new THREE.Euler(), HQ = new THREE.Quaternion();
+/** one step of the game. mv: { x, y, run } from the headset's stick, else null */
+export function tick(dt, mv) {
+  S.t += dt; U.uFlick.value = M.flickerLevel(S.t); U.uTime.value = S.t;
+  if (S.state === 'play') {
+    S.secs += dt; let x = 0, y = 0, sp;
+    if (mv) { x = mv.x; y = mv.y; sp = Math.min(1, Math.hypot(x, y)) * M.YOU.run * S.scale; } else { const k = (a, b) => (keys.has(a) || keys.has(b) ? 1 : 0); x = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft') + stick.x; y = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown') + stick.y; const m = Math.min(1, Math.hypot(x, y)); sp = stick.id !== null ? m * M.YOU.run : m * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? M.YOU.run : M.YOU.walk); }
+    const m = Math.hypot(x, y), a = mv ? mv.yaw : S.yaw, you = S.you; let tx = 0, tz = 0; if (m > 0.01) { const c = Math.cos(a), s = Math.sin(a), ux = x / m, uy = y / m; tx = (ux * c - uy * s) * sp; tz = (-ux * s - uy * c) * sp; }
+    const ac = Math.min(1, dt * (m > 0.01 ? 13 : 17)); you.vx += (tx - you.vx) * ac; you.vz += (tz - you.vz) * ac; const ox = you.x, oz = you.z; you.x += you.vx * dt; you.z += you.vz * dt; M.collide(you, M.YOU.r); you.dx = you.x - ox; you.dz = you.z - oz; you.speed = Math.hypot(you.dx, you.dz) / Math.max(dt, 1e-4);
+    bob += you.speed * dt; if (bob - stepAt > (you.speed > 3 ? 1.35 : 0.85)) { stepAt = bob; snd.step(you.speed > 3); }
+    if (!S.hold) { const c = S.bully.step(dt, you, S.got, S.scale); if (S.bully.spotted) { S.bully.spotted = false; if (S.secs - (S.sp0 || -99) > 9 || S.secs < 2) { S.sp0 = S.secs; snd.spotted(); say(S.bully.sees ? 'HE SEES YOU. RUN.' : 'HE HEARD YOU.', 1.8); } } if (c === 'caught') { finish(false); return; } }
+    const d = Math.hypot(S.bully.x - you.x, S.bully.z - you.z); S.near = S.bully.mode === 'wait' ? 0 : Math.max(0, Math.min(1, (8.5 - d) / 6.5)); heartT -= dt; if (S.near > 0.05 && heartT <= 0) { snd.heart(S.near); heartT = 1.15 - 0.45 * S.near; }
+    if (S.got === S.items.length && M.PADS.some((p) => Math.hypot(p.x - you.x, p.z - you.z) < p.r)) { finish(true); return; }
+    if (msgT > 0 && (msgT -= dt) <= 0) say('', 0);
+  } else S.near *= Math.exp(-dt * 3);
+  red += (S.near - red) * Math.min(1, dt * 2.2);
+  if (S.held) { const h = S.held; h.t += dt; const g = h.g, k = Math.min(1, h.t / 0.38), e = 1 - Math.pow(1 - k, 3), out = Math.max(0, Math.min(1, (h.t - HAND_T) / 0.3)), u = g.userData, s = Math.min(1.25, 0.15 / u.r); if (h.from) { HP.set(0, 0.03, -0.08); } else { const a = Math.min(1, camera.aspect); HP.set(-0.125 * a - 0.01, 0.0 - out * 0.4, -0.52); } HR.set(0.12, Math.sin(h.t * 1.5 - 0.35) * 1.15, 0.05); HQ.setFromEuler(HR); g.quaternion.copy(S.q0).slerp(HQ, e); g.scale.setScalar((1 + (s - 1) * e) * (h.from ? 1 - out : 1)); HP.sub(_v.set(u.c.x, u.c.y, u.c.z).multiplyScalar(g.scale.x).applyQuaternion(g.quaternion)); g.position.copy(S.p0).lerp(HP, e); typeOn(dt); if (h.t > HAND_T + 0.3) stow(); }
+}
+function hudFrame() {
+  $('sp').textContent = fmt(S.secs); const w = M.where(S.you.x, S.you.z); if (w !== S.where) { S.where = w; $('where').textContent = w; }
+  const t = S.state === 'play' && !S.held ? target() : null; if (t !== S.aim) { S.aim = t; $('tip').classList.toggle('on', !!t); $('grab').classList.toggle('on', !!t); if (t) $('tip').innerHTML = `${t.id}<small>${touch ? 'TAP TO GRAB' : 'CLICK TO GRAB'}</small>`; }
+  // where he is, when he is close and you can't see him
+  const ar = $('arrow'); if (S.state === 'play' && S.near > 0.08) { const dx = S.bully.x - S.you.x, dz = S.bully.z - S.you.z, a = Math.atan2(dx * Math.cos(S.yaw) - dz * Math.sin(S.yaw), -(dx * Math.sin(S.yaw) + dz * Math.cos(S.yaw))), off = Math.abs(a) > 0.55 || !S.bully.sees; ar.style.opacity = off ? 0.35 + 0.65 * S.near : 0; const rx = Math.min(innerWidth * 0.36, 250), ry = Math.min(innerHeight * 0.3, 210), X = Math.sin(a) * rx, Y = -Math.cos(a) * ry; ar.firstElementChild.style.transform = `translate(${X}px,${Y}px) rotate(${a}rad)`; ar.lastElementChild.style.transform = `translate(calc(${X * 0.86}px - 50%),calc(${Y * 0.84}px - 50%))`; } else ar.style.opacity = 0;
+}
+function flatCamera() {
+  if (S.state === 'title' || S.state === 'load') { const k = S.t * 0.05; rig.position.set(0, 0, 0); camera.position.set(8.7 - Math.sin(k) * 0.25, 1.6, 9.8); camera.rotation.set(0.02, Math.PI / 2 - 0.1 + Math.sin(S.t * 0.11) * 0.035, 0, 'YXZ'); return; }
+  const b = Math.min(1, S.you.speed / 4), p = bob * (Math.PI / 1.1); rig.position.set(S.you.x, 0, S.you.z); rig.rotation.y = 0; camera.position.set(Math.cos(p) * 0.012 * b * Math.cos(S.yaw), M.EYE + Math.sin(p * 2) * 0.017 * b, -Math.cos(p) * 0.012 * b * Math.sin(S.yaw)); camera.rotation.set(S.pitch, S.yaw, Math.cos(p) * 0.0022 * b, 'YXZ');
+}
+/** skip what can't be seen: too far into the dark, facing away, or behind a shelf (the shelves reach the ceiling, so a clear line on the floor
+ *  plan is the whole test; it is made from a little to each side of you too, so nothing appears late) */
+export const cull = () => { camera.getWorldPosition(_e); const X = _e.x, Z = _e.z; for (const m of store.group.children) { if (m.userData.pad) continue; const g = m.geometry.boundingBox; if (!g) continue; const dx = Math.max(g.min.x - X, 0, X - g.max.x), dz = Math.max(g.min.z - Z, 0, Z - g.max.z), d2 = dx * dx + dz * dz, f = m.userData.face; let v = d2 < 23 * 23;
+  if (v && f) { v = f.far ? d2 < 49 : true; if (v) v = f.dir === 's' ? Z > f.back - 0.2 : f.dir === 'n' ? Z < f.back + 0.2 : f.dir === 'e' ? X > f.back - 0.2 : X < f.back + 0.2; if (v && d2 > 4) { v = false; for (const [ox, oz] of EYES) { for (const [x, z] of f.pts) if (M.clearLine(X + ox, Z + oz, x, z)) { v = true; break; } if (v) break; } } } m.visible = v; } };
+const EYES = [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]];
+export function drawFlat(dt = 1 / 60) { flatCamera(); rig.updateMatrixWorld(true); cull(); camera.getWorldPosition(U.uFPos.value); camera.getWorldDirection(U.uFDir.value); U.uFlash.value += ((S.flash ? 1 : 0) - U.uFlash.value) * Math.min(1, dt * 8); const still = S.state === 'title' || S.state === 'load'; tape.render(scene, camera, { time: S.t, dt, soft: still ? 0.011 : S.state === 'pause' ? 0.007 : S.state === 'play' ? 0 : 0.005, dim: still ? 0.62 : S.state === 'play' ? 1 : 0.6, red: S.state === 'play' ? red : 0 }); }
+
+const vr = new Headset({ THREE, renderer, scene, camera, rig, S, M, U, take, begin, tick, cull, snd, drawBully, start: () => { snd.start(); }, light, ended: () => { size(); if (S.state === 'play') { S.state = 'pause'; $('pause').hidden = false; mode('PAUSE', 'pause'); } document.body.classList.remove('vr'); } });
+S.vr = vr; S.api = { begin, take, tick, drawFlat, drawBully, target, finish, pause, resume, renderer, scene, camera, rig, store, tape, U, M, THREE, hudFrame, cull };
+let last = 0, slow = 0, cnt = 0;
+function frame(now, xf) {
+  const dt = Math.min(0.05, last ? (now - last) / 1000 : 1 / 60); last = now;
+  if (renderer.xr.isPresenting) { vr.frame(dt, xf); snd.music(); return; }
+  if (S.manual) return;
+  if (S.state !== 'pause') tick(dt); drawBully(S.state === 'pause' ? 0 : dt); drawFlat(dt); hudFrame(); snd.music();
+  // keep it smooth: a phone that can't hold about 45 frames a second gets a slightly softer picture
+  if (S.state === 'play' && dt < 0.05) { cnt++; if (dt > 1 / 44) slow++; if (cnt > 90) { if (slow > 45 && quality > 0.75) { quality = Math.max(0.75, quality * 0.85); size(); } cnt = slow = 0; } }
+}
+const pauseALittle = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
+(async () => {
+  await Promise.race([Promise.all(['40px VT323', '40px Anton', '40px "Sedgwick Ave Display"'].map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 4000))]);
+  const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder); const him = buildBully(loader); await store.build(async () => { await new Promise((r) => requestAnimationFrame(r)); await pauseALittle(); }); for (const p of store.pads) p.userData.pad = 1;
+  await buildItems(loader); prog(0.9); await him; prog(1); S.state = 'title'; S.ready = true; mode('STOP', 'stop'); Object.assign(S.bully, { x: 16, z: 9.9 }); S.him.o.visible = true; U.uDirect.value = 0;
+  $('start').disabled = false; $('start').innerHTML = `<span>${touch ? 'TAP TO START' : 'START'}</span>`; vr.offer($('vr')); renderer.setAnimationLoop(frame);
+})().catch((e) => { console.error(e); $('start').innerHTML = '<span>COULD NOT LOAD</span>'; $('keys').textContent = 'Reload the page to try again.'; });

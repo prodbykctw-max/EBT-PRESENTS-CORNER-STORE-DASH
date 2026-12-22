@@ -21,6 +21,8 @@ jobs:
         run: npm run qa
       - name: Leaderboard Worker tests
         run: npm run test:worker
+      - name: First-person store tests
+        run: npm run test:dash3d
       - name: Upload QA screenshot
         if: always()
         uses: actions/upload-artifact@v4

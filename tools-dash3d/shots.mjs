@@ -1,0 +1,17 @@
+// Pictures of the first-person store from set places. node tools-dash3d/shots.mjs <outdir> [w h] [touch]  (needs: npm run dev, playwright-core)
+import { chromium } from 'playwright-core';
+import { writeFileSync, mkdirSync } from 'node:fs';
+const [out = 'shots', w = 1280, h = 800, touch = '', only = ''] = process.argv.slice(2); mkdirSync(out, { recursive: true });
+const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const p = await b.newPage({ viewport: { width: +w, height: +h }, hasTouch: !!touch, deviceScaleFactor: 1 }); const errs = []; p.on('pageerror', (e) => errs.push(String(e))); p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.text().slice(0, 900)); });
+const t0 = Date.now(); await p.goto((process.env.URL || 'http://localhost:5173') + '/dash3d/index.html?qa&seed=3' + (touch ? '&touch' : '')); await p.waitForFunction(() => window.__dash?.ready, null, { timeout: 240000 }); console.log('ready', Date.now() - t0, 'ms');
+await p.evaluate(() => { __dash.manual = true; });
+const shot = async (n) => { if (only && !only.split(',').includes(n)) return; await p.screenshot({ path: `${out}/${n}.png`, timeout: 120000 }); };
+const draw = (fn, arg) => p.evaluate(([f, a]) => { const S = __dash, A = S.api; (0, eval)('(' + f + ')')(S, A, a); A.drawBully(0.016); A.drawFlat(); A.drawFlat(); A.hudFrame(); return A.renderer.info.render.triangles; }, [String(fn), arg]);
+await draw((S) => { S.t = 3; }); await shot('title');
+await draw((S, A) => { A.begin(3); S.hold = true; }); await shot('spawn');
+const at = async (n, x, z, yaw, pitch = -0.05, f = '') => { if (only && !only.split(',').includes(n)) return; await draw((S, A, a) => { S.you.x = a[0]; S.you.z = a[1]; S.yaw = a[2]; S.pitch = a[3]; A.U.uFlick.value = 1; document.getElementById('msg').classList.remove('on'); if (a[4] === 'bully') { S.bully.x = a[0] - 4.2; S.bully.z = a[1]; S.bully.yaw = Math.PI / 2; S.bully.v = 3; S.bully.mode = 'chase'; for (let i = 0; i < 40; i++) { S.near = 0.7; A.drawBully(0.02); } } else { S.bully.x = 1; S.bully.z = 1.5; S.near = 0; } }, [x, z, yaw, pitch, f]); await shot(n); };
+await at('endcap', 16.6, 11.9, Math.PI / 2, -0.1); await at('juice', 14.2, 10.0, Math.PI / 2); await at('snack', 14.4, 13.8, Math.PI / 2 - 0.12); await at('main', 16, 23.5, 0); await at('meat', 17.6, 17.6, -Math.PI / 2); await at('produce', 13, 17.6, Math.PI / 2); await at('frozen', 26, 25.9, 0.5); await at('checkout', 16.0, 14.2, -0.6, -0.12); await at('dairy', 9, 2.5, 0.35, -0.02); await at('close', 7.5, 10.1, 0.15, -0.12); await at('dark', 7.0, 6.3, Math.PI / 2); await at('bully', 13.5, 10.0, Math.PI / 2, -0.02, 'bully');
+if (!only || /take|found/.test(only)) { await draw((S, A) => { const it = S.items.find((i) => i.id === 'LEMONADE'); S.near = 0; S.bully.x = 1; S.bully.z = 1; S.you.x = it.x; S.you.z = it.z + 1.1; S.yaw = 0.1; S.pitch = -0.38; }); await shot('found'); await draw((S, A) => { A.take(A.target() || S.items.find((i) => i.id === 'LEMONADE')); for (let i = 0; i < 70; i++) A.tick(0.016); }); await shot('take'); }
+await draw((S, A) => { S.got = 7; S.pts = 1600; S.secs = 74; A.finish(true); }); await p.waitForTimeout(100); await shot('win');
+console.log('errors', errs.length, errs.slice(0, 6)); await b.close();
