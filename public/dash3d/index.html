@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Corner Store Dash 3D</title>
+<meta name="description" content="Corner Store Dash in first person. Run the aisles, grab everything on your E.B.T list and get out before the bully gets you. Phone, computer or Meta Quest, no download.">
+<meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta property="og:title" content="Corner Store Dash 3D"><meta property="og:description" content="Open 24 hours. So is he. First person, on your phone, computer or Meta Quest."><meta property="og:type" content="website">
+<link rel="canonical" href="https://ebt-corner-store-dash.prodbykctw.workers.dev/dash3d/">
+<link rel="icon" href="../favicon.ico">
+<link rel="preload" href="fonts/vt323.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/sedgwick-ave-display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="dash.css"></head>
+<body>
+<canvas id="gl" aria-label="Corner Store Dash 3D"></canvas>
+<div id="hud" aria-hidden="true"><div id="play"><span id="mode">STOP</span><i id="ico" class="stop"></i></div><div id="where"></div><div id="sp">SP 0:00:00</div>
+  <div id="list"></div><div id="score"></div><i id="dot"></i><div id="tip"></div><div id="card"></div><div id="msg"></div><div id="arrow"><i></i><b>HE'S CLOSE</b></div></div>
+<div id="touch" hidden><div id="stick"><i></i></div><button id="light" aria-label="Flashlight">LIGHT</button><button id="grab">GRAB</button><button id="tpause" aria-label="Pause"><i></i><i></i></button></div>
+<main id="title" class="scr"><div class="logo"><small>EBT PRESENTS</small><h1 data-t="Corner Store">Corner Store</h1><h2>DASH</h2><button id="start" disabled><span>LOADING</span></button></div>
+  <p class="tag">OPEN 24 HOURS. SO IS HE.</p><div class="keys" id="keys"></div><button id="vr" hidden>PLAY IN HEADSET</button><p class="by">Grab all 7. Get to a register. Don't get caught.</p></main>
+<section id="pause" class="scr" hidden><h3>PAUSED</h3><button id="resume"><span>KEEP RUNNING</span></button><button id="snd" class="ln">SOUND: ON</button><button id="again" class="ln">START OVER</button><a class="ln" href="../">BACK TO THE FIRST GAME</a></section>
+<section id="end" class="scr" hidden><h3 id="eh"></h3><p id="es"></p><dl id="er"></dl><button id="retry"><span>RUN IT BACK</span></button><a class="ln" href="../">BACK TO THE FIRST GAME</a></section>
+<noscript><p style="color:#fff;padding:2em">Corner Store Dash 3D needs JavaScript.</p></noscript>
+<script type="module" src="main.js"></script></body></html>

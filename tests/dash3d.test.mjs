@@ -1,0 +1,46 @@
+// The first-person store (public/dash3d): the map, the bully and the bad light, in plain node. Run: node --test tests/dash3d.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as M from '../public/dash3d/map.js';
+const rng = (s) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+
+test('every item, register and spawn can be reached on foot', () => {
+  for (let s = 1; s < 40; s++) for (const it of M.placeItems(rng(s))) {
+    const p = M.findPath(M.SPAWN.x, M.SPAWN.z, it.x, it.z + 0.8); assert.ok(p.length, it.id); const e = p.at(-1);
+    assert.ok(Math.hypot(e[0] - it.x, e[1] - it.z) < 1.5, `${it.id} ends ${e} from ${it.x},${it.z}`);
+  }
+  for (const p of M.PADS) { assert.ok(M.free(p.x, p.z)); assert.ok(M.findPath(M.SPAWN.x, M.SPAWN.z, p.x, p.z).length); }
+  assert.ok(M.findPath(M.SPAWN.x, M.SPAWN.z, M.BULLY_SPAWN.x, M.BULLY_SPAWN.z).length);
+});
+test('the whole floor is one piece: nowhere to get stuck', () => {
+  let n = 0; for (let x = 0.75; x < M.W; x += 1) for (let z = 0.75; z < M.D; z += 1) if (M.free(x, z)) { n++; assert.ok(M.findPath(M.SPAWN.x, M.SPAWN.z, x, z).length, `${x},${z}`); } assert.ok(n > 200);
+});
+test('you can never end up inside a shelf', () => {
+  const r = rng(5), p = { x: M.SPAWN.x, z: M.SPAWN.z }; let a = 0;
+  for (let i = 0; i < 60000; i++) { if (i % 30 === 0) a = r() * 6.283; p.x += Math.cos(a) * 0.09; p.z += Math.sin(a) * 0.09; M.collide(p, M.YOU.r); for (const b of M.SOLIDS) assert.ok(!(p.x > b.x0 + 0.01 && p.x < b.x1 - 0.01 && p.z > b.z0 + 0.01 && p.z < b.z1 - 0.01)); }
+});
+test('the bad light never changes faster than once a second and is always soft', () => {
+  const dt = 1 / 240; let prev = M.flickerLevel(0), maxStep = 0, dir = 0, falls = [], y0 = prev;
+  for (let t = dt; t < 1200; t += dt) { const y = M.flickerLevel(t); assert.ok(y >= 0 && y <= 1.0001); maxStep = Math.max(maxStep, Math.abs(y - prev)); if (y < prev - 1e-6 && dir >= 0) { falls.push(t); dir = -1; } else if (y > prev + 1e-6) dir = 1; prev = y; }
+  let min = 9; for (let i = 1; i < falls.length; i++) min = Math.min(min, falls[i] - falls[i - 1]);
+  assert.ok(falls.length > 200); assert.ok(min >= 1.0, 'closest dips ' + min); assert.ok(maxStep < 0.03, 'step ' + maxStep); assert.equal(M.PANELS.filter((p) => p.state === 'flicker').length, 1);
+});
+/** a simple player: runs the list nearest first, turns away when the bully is close and in the way */
+function play(seed, { speed = M.YOU.run, react = true } = {}) {
+  const r = rng(seed), items = M.placeItems(r), b = new M.Bully(r), you = { x: M.SPAWN.x, z: M.SPAWN.z, speed }; let todo = [...items], t = 0, path = [], re = 0; const dt = 1 / 60;
+  for (; t < 300; t += dt) {
+    re -= dt; if (re <= 0) { re = 0.25;
+      const opts = (todo.length ? todo.map((i) => [i.x, i.z + 0.8, i]) : M.PADS.map((p) => [p.x, p.z])).map((o) => { const p = M.findPath(you.x, you.z, o[0], o[1]); let L = 0, px = you.x, pz = you.z, near = 99; for (const q of p) { L += Math.hypot(q[0] - px, q[1] - pz); for (let k = 0; k <= 4; k++) near = Math.min(near, Math.hypot(px + (q[0] - px) * k / 4 - b.x, pz + (q[1] - pz) * k / 4 - b.z)); [px, pz] = q; } return { p, L: L + (react && near < 3.5 ? 40 : 0) }; }).sort((a, c) => a.L - c.L);
+      path = opts[0].p; }
+    let left = speed * dt; while (left > 0 && path.length) { const [x, z] = path[0], e = Math.hypot(x - you.x, z - you.z); if (e <= left) { you.x = x; you.z = z; left -= e; path.shift(); } else { you.x += (x - you.x) / e * left; you.z += (z - you.z) / e * left; left = 0; } }
+    todo = todo.filter((i) => Math.hypot(i.x - you.x, i.z + 0.3 - you.z) > 1.3);
+    if (!todo.length && M.PADS.some((p) => Math.hypot(p.x - you.x, p.z - you.z) < p.r)) return { won: true, t };
+    if (b.step(dt, you, 7 - todo.length) === 'caught') return { won: false, t };
+  }
+  return { won: false, t, timeout: true };
+}
+test('it is a game: a simple player wins some and loses some; standing still loses', () => {
+  let w = 0, ts = []; const N = 80; for (let s = 1; s <= N; s++) { const g = play(s); if (g.won) { w++; ts.push(g.t); } assert.ok(!g.timeout, 'stuck run ' + s); }
+  console.log(`  bot wins ${w}/${N}, median ${ts.sort((a, b) => a - b)[ts.length >> 1]?.toFixed(0)} s`); assert.ok(w > N * 0.2 && w < N);
+  let c = 0; for (let s = 1; s <= 8; s++) { const b = new M.Bully(rng(s)), you = { ...M.SPAWN, speed: 0 }; for (let t = 0; t < 180; t += 1 / 60) if (b.step(1 / 60, you, 0) === 'caught') { c++; break; } } assert.ok(c >= 6, 'standing still caught ' + c);
+});
