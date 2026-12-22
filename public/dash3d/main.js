@@ -78,14 +78,15 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && S.s
 const lock = () => { if (!touch && canvas.requestPointerLock) { try { const p = canvas.requestPointerLock(); p?.catch?.(() => {}); } catch { /* the mouse still looks around while a button is held */ } } };
 let locked = false; document.addEventListener('pointerlockchange', () => { const was = locked; locked = document.pointerLockElement === canvas; if (was && !locked && S.state === 'play') pause(); });
 // how turning feels: rate = full turn speed (radians a second), curve = finer near the middle, flat = sideways pushes stay level, line = how firmly
+// a turn key starts at `soft` of the speed and builds to all of it over `build` seconds, so a tap is a nudge and a hold is a turn.
 // a run straightens to the aisle once you let go of the turn. SPEEDS is the TURN SPEED line on the pause screen (kept on the device)
-const TURN = { rate: 2.75, tilt: 1.35, curve: 1.7, ramp: 13, stop: 24, dead: 8, full: 48, flat: 0.42, line: 3.2, lineAt: 0.3 }, SPEEDS = [['SLOW', 0.7], ['NORMAL', 1], ['FAST', 1.4]];
+const TURN = { rate: 1.75, tilt: 1.0, curve: 1.9, ramp: 9, stop: 24, dead: 10, full: 56, soft: 0.28, build: 0.5, flat: 0.42, line: 3.2, lineAt: 0.3 }, SPEEDS = [['SLOW', 0.65], ['NORMAL', 1], ['FAST', 1.5]];
 let speedAt = 1; try { const v = localStorage.getItem('csd3d-turn'); if (v !== null && SPEEDS[+v]) speedAt = +v; } catch { /* private mode */ }
 const showSpeed = () => { $('spd').textContent = 'TURN SPEED: ' + SPEEDS[speedAt][0]; }; showSpeed();
 $('spd').onclick = () => { speedAt = (speedAt + 1) % SPEEDS.length; try { localStorage.setItem('csd3d-turn', speedAt); } catch { /* private mode */ } showSpeed(); };
-const rate = { x: 0, y: 0 }, clamp1 = (v) => Math.max(-1, Math.min(1, v));
+const rate = { x: 0, y: 0, held: 0, dir: 0 }, clamp1 = (v) => Math.max(-1, Math.min(1, v));
 function steer(dt) {
-  const k = (c) => (keys.has(c) ? 1 : 0), key = k('ArrowRight') - k('ArrowLeft'), tx = clamp1(key + aim.x + pad.x + (locked || touch ? 0 : edge.x)), ty = clamp1(aim.y + pad.y), sp = SPEEDS[speedAt][1];
+  const k = (c) => (keys.has(c) ? 1 : 0), way = k('ArrowRight') - k('ArrowLeft'); rate.held = way && way === rate.dir ? Math.min(TURN.build, rate.held + dt) : 0; rate.dir = way; const h = rate.held / TURN.build, key = way * (TURN.soft + (1 - TURN.soft) * h * h * (3 - 2 * h)), tx = clamp1(key + aim.x + pad.x + (locked || touch ? 0 : edge.x)), ty = clamp1(aim.y + pad.y), sp = SPEEDS[speedAt][1];
   rate.x += (tx * TURN.rate * sp - rate.x) * Math.min(1, dt * (Math.abs(tx) > 0.01 ? TURN.ramp : TURN.stop)); rate.y += (ty * TURN.tilt * sp - rate.y) * Math.min(1, dt * (Math.abs(ty) > 0.01 ? TURN.ramp : TURN.stop));
   S.yaw -= rate.x * dt; S.pitch = Math.max(-1.2, Math.min(1.1, S.pitch + rate.y * dt));
   // hands off the turn and running: line up with the aisle and look level again (never with the mouse: it goes exactly where you point it)
