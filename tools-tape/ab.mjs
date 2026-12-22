@@ -1,0 +1,11 @@
+// The drive's camcorder look, off and on, from the exact same frames. node tools-tape/ab.mjs <outdir> [phone]   (npm run dev, playwright-core)
+import { chromium } from 'playwright-core'; import { writeFileSync, mkdirSync } from 'node:fs';
+const [out = 'tape', phone = ''] = process.argv.slice(2); mkdirSync(out, { recursive: true });
+const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const p = await b.newPage(phone ? { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true } : { viewport: { width: 960, height: 600 } }), errs = []; p.on('pageerror', (e) => errs.push(String(e))); p.on('console', (m) => { if (m.type() === 'error' && !/ERR_|open-meteo/.test(m.text())) errs.push(m.text().slice(0, 400)); });
+await p.goto('http://localhost:5173/drive/index.html?qa&bot'); await p.waitForFunction(() => window.__drive?.tick && window.__drive.foot, null, { timeout: 400000 }); await p.evaluate(() => { __drive.manual = true; });
+const ab = async (n) => { for (const on of [false, true]) { const u = await p.evaluate(async (on) => { const { TAPE } = await import('./real-post.js'); TAPE.on = on; __drive.snapshot(0.5); return __drive.three.renderer.domElement.toDataURL('image/png'); }, on); writeFileSync(`${out}/${n}_${on ? 'on' : 'off'}.png`, Buffer.from(u.split(',')[1], 'base64')); } console.log(n, await p.evaluate(() => [__drive.state, Math.round(__drive.car.s)])); };
+const until = async (f) => { for (let k = 0; k < 900; k++) if (await p.evaluate(([f]) => { const t = (0, eval)(f); for (let i = 0; i < 30; i++) { if (t(__drive)) return true; __drive.tick(1 / 60); } return t(__drive); }, [String(f)])) return; };
+await p.evaluate(() => { for (let i = 0; i < 5; i++) __drive.tick(1 / 60); }); await ab('start');
+await until((d) => d.state === 'driving' && d.car.s > 190); await ab('drive1'); await until((d) => d.car.s > 480 || d.state === 'parked'); await ab('drive2'); await until((d) => d.car.s > 900 || d.state === 'parked'); await ab('drive3'); await until((d) => d.state !== 'driving'); await p.evaluate(() => { for (let i = 0; i < 150; i++) __drive.tick(1 / 60); }); await ab('arrive');
+console.log('errors', errs.length, errs.slice(0, 3)); await b.close();

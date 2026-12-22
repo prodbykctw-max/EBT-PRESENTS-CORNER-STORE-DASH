@@ -1030,3 +1030,7 @@ Nothing may flash, for every player: no large-area or white/red flashes, nothing
 - **Left as motion, not luminance**: screen/camera shake (store `SHAKE`, drive `shake`: decays in under half a second), character walk cycles and sprite frames. Static stripes (crosswalks, road lines, awnings, the guide chevrons) do not animate.
 
 Measured (headless, fixed clock, relative-luminance swings of 10 % reversing within 1 s, over at least 25 % of the area; before -> after): win sequence 2.5 -> 0 flashes a second over the screen (mean luminance jump 0.98 -> 0.03 a frame); title sign box 2.5 -> 0 (any pixel 3.5 -> 1.0); police light bar crop (realistic) 2.0 -> 0 (comic 0.5 -> 0); item glow, PAY pads and threat edges were already under the 10 % pixel threshold and are now smaller still (mean luminance range 0.0079 -> 0.0072, 0.0075 -> 0.0042, 0.020 -> 0.013). The BUSTED card (a one-way 0.35 s fade) was not in the drive capture window.
+
+## Camcorder look
+
+`TAPE` in `real-post.js`, so the drive and the 3D store (`/dash3d/`) feel like one game. Off with `?tape=0`. The grain is a few levels out of 255, averages to nothing and changes no area's brightness, so it is not a flash; with reduced motion it holds still. Measured in five spots: colour about 45 to 70% stronger, average brightness up 3 to 7%.
