@@ -5,7 +5,7 @@
 export const W = 31, D = 29.5, H = 3.0;          // the room
 export const DOOR = { x: 16, z: D };
 export const SPAWN = { x: 16, z: 26.2 };
-export const BULLY_SPAWN = { x: 24.6, z: 2.35 }; // by the rice and beans, where the overhead game has him
+export const BULLY_SPAWN = { x: 16, z: 29.0 };   // he chased you here (the drive), so he comes in through the front doors after you, as in the first game
 export const EYE = 1.62;
 export const L0 = 2.4, L1 = 14.8, R0 = 17.2, R1 = 29.0;
 // faces: which sides carry stock. style: which shelf system. header: the band along the top
@@ -24,7 +24,7 @@ export const FIXTURES = [
   G('frozen', 'FROZEN FOODS', R0, 22.3, R1, 24.3, { header: 'blue', stock: 'frozen', style: 'freezer' }),
 ];
 export const REGISTERS = [3.7, 7.5, 11.3].map((z, i) => ({ id: 'reg' + (i + 1), x0: 18.0, z0: z, x1: 22.0, z1: z + 1.5 }));
-export const PADS = REGISTERS.map((r) => ({ x: r.x0 - 0.75, z: (r.z0 + r.z1) / 2, r: 0.95 }));
+export const PADS = REGISTERS.map((r) => ({ x: r.x0 - 0.75, z: (r.z0 + r.z1) / 2, r: 1.0 }));
 export const STOCK = { x0: 24.2, z0: 3.4, x1: R1, z1: 12.9 };
 export const CARTS = [{ x0: 9.2, z0: 27.3, x1: 13.0, z1: D }, { x0: 19.0, z0: 27.3, x1: 22.8, z1: D }];
 export const PILLARS = [[1.1, 13.8], [29.95, 13.8]].map(([x, z]) => ({ x0: x - 0.28, z0: z - 0.28, x1: x + 0.28, z1: z + 0.28 }));
@@ -60,7 +60,7 @@ export const heroGap = (f, tier, dir, s) => dir === 's' && tier === HERO_TIER &&
 // ---- ceiling lights: one line of panels down every aisle and walkway ----
 // Tracked in the reel frame by frame: a lit panel holds steady; the light and dark patches come from panels that are dead. DEAD is that
 // pattern here. FLICKER is the one bad tube the owner asked for.
-const DEAD = new Set(['bread:3', 'bread:4', 'juice:0', 'juice:7', 'snack:5', 'snack:6', 'fruit:2', 'fruit:8', 'veg:4', 'veg:5', 'back:6', 'east:2', 'east:3', 'west:1', 'west:5', 'main:3', 'main:6', 'fruit:6', 'cross:1']);
+const DEAD = new Set(['fruit:2', 'east:3']);
 const FLICK = 'juice:3';
 export const PANELS = (() => {
   const out = [], row = (tag, z, x0, x1, n) => { for (let i = 0; i < n; i++) add(tag + ':' + i, x0 + (x1 - x0) * i / (n - 1), z); }, col = (tag, x, z0, z1, n) => { for (let i = 0; i < n; i++) add(tag + ':' + i, x, z0 + (z1 - z0) * i / (n - 1)); };
@@ -146,15 +146,16 @@ export function where(x, z) {
 }
 
 // ---- the bully ----
-export const BULLY = { wait: 8, hunt: 2.2, chase: 2.8, perItem: 0.12, cap: 3.6, see: 12, hearRun: 8, hearWalk: 2.8, lunge: 4.7, lungeAt: 2.5, tell: 0.5, lungeT: 0.55, rest: 2.6, catch: 0.78 };
+export const BULLY = { wait: 7, hunt: 2.2, chase: 2.8, perItem: 0.12, cap: 3.6, see: 12, hearRun: 8, hearWalk: 2.8, lunge: 4.7, lungeAt: 2.5, tell: 0.5, lungeT: 0.55, rest: 2.6, catch: 0.78 };
 export const YOU = { walk: 2.3, run: 4.25, r: 0.3 };
 export class Bully {
   constructor(rand = Math.random) { this.rand = rand; this.reset(); }
-  reset() { Object.assign(this, { x: BULLY_SPAWN.x, z: BULLY_SPAWN.z, yaw: Math.PI, v: 0, mode: 'wait', t: 0, path: [], replan: 0, last: null, lung: 0, tellT: 0, cool: 0, sees: false }); }
+  reset() { Object.assign(this, { x: BULLY_SPAWN.x, z: BULLY_SPAWN.z, yaw: Math.PI, v: 0, stun: 0, mode: 'wait', t: 0, path: [], replan: 0, last: null, lung: 0, tellT: 0, cool: 0, sees: false }); }
   /** one step. you: { x, z, speed }, items: how many you have. scale: slower in a headset. Returns 'caught' or null */
   step(dt, you, items, scale = 1) {
     const B = BULLY, dx = you.x - this.x, dz = you.z - this.z, d = Math.hypot(dx, dz); this.t += dt; this.cool -= dt; this.replan -= dt;
-    if (this.mode === 'wait') { if (this.t < B.wait) return null; this.mode = 'hunt'; this.last = null; }
+    if (this.mode === 'wait') { if (this.t < B.wait) return null; this.mode = 'hunt'; this.last = null; this.entered = true; }
+    if (this.stun > 0) { this.stun -= dt; this.v *= Math.exp(-dt * 10); this.yaw += (((Math.atan2(dx, dz) - this.yaw + Math.PI) % 6.2832 + 6.2832) % 6.2832 - Math.PI) * Math.min(1, dt * 3); this.lung = this.tellT = 0; return null; }   // told to stand still
     this.sees = d < B.see && clearLine(this.x, this.z, you.x, you.z);
     const hears = d < (you.speed > 3 * scale ? B.hearRun : you.speed > 0.4 ? B.hearWalk : 0);
     if (this.sees || hears) { this.last = { x: you.x, z: you.z }; if (this.mode !== 'chase') { this.mode = 'chase'; this.replan = 0; this.spotted = true; } this.lost = 0; } else if (this.mode === 'chase') { this.lost = (this.lost || 0) + dt; }

@@ -16,7 +16,7 @@ void main(){
   for (int i = 0; i < N; i++) { float k = (float(i) + h(v * res + float(i)) * .8) / float(N) - .5; vec2 o = uv + mv * k + (soft > 0. ? soft * vec2(cos(float(i) * 2.4), sin(float(i) * 2.4)) * sqrt(float(i) / float(N)) * vec2(res.y / res.x, 1.) : vec2(0.)); c.r += texture2D(t, o + ca).r; c.g += texture2D(t, o).g; c.b += texture2D(t, o - ca).b; } c /= float(N);
   vec3 bl = texture2D(b, v).rgb; c = c + bl * vec3(.62, .56, .66);
   c = tone(c * dim); float l = dot(c, vec3(.3, .59, .11)); c = mix(vec3(l), c, 1.02); c += vec3(.0035, .0022, .0045) * (1. - l);
-  c *= 1. - .62 * smoothstep(.12, .62, r2 * 1.35); c.r += red * smoothstep(.14, .5, r2) * .35; c *= .985 + .015 * sin(v.y * res.y * 1.5708);
+  c *= 1. - .4 * smoothstep(.12, .62, r2 * 1.35); c.r += red * smoothstep(.14, .5, r2) * .35; c *= .985 + .015 * sin(v.y * res.y * 1.5708);
   c += (h(floor(v * res / 1.3) + floor(time * 24.) * 3.17) - .5) * (.006 + .05 * l); gl_FragColor = vec4(max(c, 0.), 1.);
   #include <colorspace_fragment>
 }`);

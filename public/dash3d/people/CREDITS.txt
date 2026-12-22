@@ -1,0 +1,5 @@
+The cashiers and customers: Microsoft Rocketbox Avatar Library, Copyright (c) 2020 Microsoft, MIT License (LICENSE-Rocketbox.txt; it must ship with the game).
+https://github.com/microsoft/Microsoft-Rocketbox
+dee Female_Party_02 / trey Male_Adult_04 / cole Business_Female_01 / unc Wood_Male_01 / nia Medical_Female_01 / marcus Male_Adult_17 / joy Female_Adult_09 / sam Male_Adult_12
+Animations (in dee.glb for the women, trey.glb for the men): idle_neutral_01, idle_neutral_03, gestic_talk_neutral_01, walk_neutral.
+Converted by tools-dash3d/people/conv.py (Blender's bpy), then gltf-transform (prune, resample, meshopt); colour textures at 768 px, WebP.
