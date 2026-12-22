@@ -134,7 +134,7 @@ function stow() { if (!S.held) return; S.held.g.visible = false; scene.attach(S.
 function person() { camera.getWorldPosition(_e); camera.getWorldDirection(_d); const m = Math.hypot(_d.x, _d.z) || 1; let best = null, bs = 0; for (const p of folk.list) { const x = p.x - S.you.x, z = p.z - S.you.z, d = Math.hypot(x, z), reach = p.job ? 2.5 : 1.8; if (d > reach) continue; const c = (x * _d.x + z * _d.z) / (d * m), q = c - d * 0.12; if (c > 0.72 && (!best || q > bs)) { best = p; bs = q; } } return best; }
 const ctx = () => ({ left: S.items.filter((i) => !i.got), near: (i) => Math.hypot(i.x - S.you.x, i.z - S.you.z), shout: !S.shout && S.bully.mode !== 'wait', all: S.got === S.items.length });
 export function speak(p, step = 'hi') {
-  if (S.state !== 'play') return; const t = talk(p, ctx(), step); S.chat = { p, t, n: 0, left: t.opts?.length ? 1e9 : t.wait || 1.6 }; if (step === 'hi') p.met++; snd.voice(p.seed);
+  if (S.state !== 'play') return; const t = talk(p, ctx(), step); S.chat = { p, t, n: 0, first: step === 'hi', left: t.opts?.length ? 1e9 : t.wait || 1.6 }; if (step === 'hi') p.met++; snd.voice(p.seed);
   $('who').textContent = p.name; $('line').textContent = ''; $('opts').innerHTML = ''; (t.opts || []).forEach((o, i) => { const b = document.createElement('button'); b.innerHTML = `<i>${touch ? '' : i + 1}</i>${o.t}`; b.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); answer(i); }; $('opts').append(b); }); $('chat').hidden = false; $('hud').classList.add('talk'); if (S.held) stow(); vr.dirty = true;
   if (t.act === 'shout') hold(5.5); if (t.act === 'show') S.show = { it: t.it, t: 14 }; if (t.act === 'pay') { S.bully.stun = Math.max(S.bully.stun, 4); S.paid = 1.1; }
 }
@@ -144,7 +144,7 @@ export const hush = () => { if (!S.chat) return; S.chat = null; $('chat').hidden
 function chatTick(dt) {
   const c = S.chat; if (S.show && (S.show.t -= dt) <= 0) S.show = null;
   if (S.paid > 0 && (S.paid -= dt) <= 0) { S.paid = 0; hush(); finish(true); return; }
-  if (!c) return; c.age = (c.age || 0) + dt; if (c.age < 0.55 && !renderer.xr.isPresenting && c.p.met && c.t.say) { const yaw = Math.atan2(S.you.x - c.p.x, S.you.z - c.p.z), q = Math.atan2(Math.sin(yaw - S.yaw), Math.cos(yaw - S.yaw)), e = Math.min(1, dt * 7); S.yaw += q * e; S.pitch += (-0.06 - S.pitch) * e; }   // look at who is talking
+  if (!c) return; c.age = (c.age || 0) + dt; if (Math.abs(rate.x) > 0.05 || S.you.speed > 1) c.age = 9; if (c.first && c.age < 0.55 && !renderer.xr.isPresenting) { const yaw = Math.atan2(S.you.x - c.p.x, S.you.z - c.p.z), q = Math.atan2(Math.sin(yaw - S.yaw), Math.cos(yaw - S.yaw)), e = Math.min(1, dt * 7); S.yaw += q * e; S.pitch += (-0.06 - S.pitch) * e; }   // look at who is talking, once, and never against your own turn
   const L = c.t.say, a = Math.floor(c.n); c.n = Math.min(L.length, c.n + dt * 42); if (Math.floor(c.n) !== a) { $('line').textContent = L.slice(0, Math.floor(c.n)); if (Math.floor(c.n / 4) !== Math.floor(a / 4)) snd.blip(c.p.seed); }
   if (c.n >= L.length) c.left -= dt; if (!S.paid && (c.left <= 0 || Math.hypot(c.p.x - S.you.x, c.p.z - S.you.z) > (c.p.job ? 3.3 : 2.6))) hush();
 }
