@@ -99,13 +99,15 @@ const UP_FRAG = `
 // ---- the final pass ----
 const FINAL_FRAG = `
   uniform sampler2D tColor, tDepth, tAO, tBloom; uniform vec2 uAoSize; uniform float uAoOn, uAoMix, uBloomOn, uBloom, uHazeOn, uHazeK, uHazeMix, uGrade, uSat, uContrast, uTime;
-  uniform vec3 uHaze, uSunCol, uSunView, uTint;
+  uniform vec3 uHaze, uSunCol, uSunView, uTint; uniform float uTape, uTapeT; uniform vec4 uTapeA; uniform vec3 uTapeB; uniform vec2 uRes;
   uniform sampler2D tLampMap; uniform float uLampOn, uLampK, uShopK, uLampCap; uniform vec4 uLampBox; uniform vec2 uLampY; uniform vec3 uLampCol, uShopCol; uniform mat4 uCamWorld;
   varying vec2 vUv;
   ${DEPTH_GLSL}
   float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
   void main() {
     vec3 col = texture2D(tColor, vUv).rgb;
+    vec2 tq = vUv - 0.5; float tr = dot(tq, tq);
+    if (uTape > 0.5) { vec2 ca = tq * tr * uTapeA.x; col.r = texture2D(tColor, vUv + ca).r; col.b = texture2D(tColor, vUv - ca).b; }   // colour fringes toward the edges
     float dep = texture2D(tDepth, vUv).x;
     if (dep < 0.99999) {
       float zc = linZ(dep);
@@ -155,8 +157,26 @@ const FINAL_FRAG = `
     g = mix(g, g * g * (3.0 - 2.0 * g), uContrast);
     g *= mix(vec3(1.0), uTint, smoothstep(0.25, 1.0, l));
     gl_FragColor.rgb = mix(gl_FragColor.rgb, clamp(g, 0.0, 1.0), uGrade);
+    if (uTape > 0.5) {
+      // the camcorder (TAPE): richer colour and contrast, dark corners, soft lines, grain. The grain is tiny and averages to nothing: no flashing
+      vec3 c = pow(gl_FragColor.rgb, vec3(1.0 / uTapeB.z)); float y = dot(c, vec3(0.2126, 0.7152, 0.0722)), sp = max(max(c.r, c.g), c.b) - min(min(c.r, c.g), c.b);
+      c = clamp(mix(vec3(y), c, 1.0 + (uTapeB.x - 1.0) * (1.0 - 0.55 * sp)), 0.0, 1.0);   // dull colours gain most, loud ones keep their detail
+      c = mix(c, c * c * (3.0 - 2.0 * c), uTapeB.y);
+      c *= 1.0 - uTapeA.y * smoothstep(0.12, 0.62, tr * 1.35);
+      c *= 1.0 - uTapeA.z + uTapeA.z * sin(vUv.y * uRes.y * 1.5708);
+      vec2 gp = floor(gl_FragCoord.xy / 1.3) + floor(uTapeT * 24.0) * 3.17; y = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c += (fract(sin(dot(gp, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * (0.008 + uTapeA.w * y);
+      gl_FragColor.rgb = clamp(c, 0.0, 1.0);
+    }
     gl_FragColor.rgb += (ign(gl_FragCoord.xy + uTime) - 0.5) / 255.0;   // breaks up banding in the sky gradient
   }`;
+
+// The camcorder look, so the drive and the 3D store (/dash3d/, its post.js) feel like one game (owner, Dec 22 2026: the camcorder look and
+// richer colour, still daytime). All in the final pass, so it costs two extra texture reads. ?tape=0 turns it off to compare.
+// fringe: colour split at the edges; corner: how dark the corners get; line: the faint lines; grain; sat / con: colour and contrast on top of the light's own;
+// lift: brighter mid-tones, so the richer picture is not a darker one
+export const TAPE = { on: !/[?&]tape=0/.test(globalThis.location?.search || ''), fringe: 0.016, corner: 0.26, line: 0.013, grain: 0.04, sat: 1.7, con: 0.3, lift: 1.2 };
+const STILL = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;   // reduced motion: the grain holds still
 
 // the night's lamp light in the final pass (see the FINAL_FRAG block "the night's street light"): how many times its own brightness a surface right
 // under a lamp gets (gain), how much the shop windows add (shop), and the brightness above which a pixel is treated as giving off light, not
@@ -201,6 +221,7 @@ export class RealLook {
         uAoOn: { value: 1 }, uAoMix: { value: 0.85 }, uBloomOn: { value: 1 }, uBloom: { value: this.tier.bloom }, uHazeOn: { value: 1 }, uHazeK: { value: 0.00085 }, uHazeMix: { value: 0.7 },
         uHaze: { value: new THREE.Color(0xc9dcef) }, uSunCol: { value: new THREE.Color(1, 0.9, 0.7) }, uSunView: { value: new THREE.Vector3(0, 1, 0) },
         uGrade: { value: 1 }, uSat: { value: 1.0 }, uContrast: { value: 0.12 }, uTint: { value: new THREE.Color(1.03, 1.0, 0.95) }, uTime: { value: 0 },
+        uTape: { value: 0 }, uTapeT: { value: 0 }, uTapeA: { value: new THREE.Vector4() }, uTapeB: { value: new THREE.Vector3() }, uRes: { value: this.size = new THREE.Vector2(1, 1) },
         tLampMap: { value: null }, uLampOn: { value: 0 }, uLampK: { value: 0 }, uShopK: { value: 0 }, uLampCap: { value: LAMP.cap }, uLampBox: { value: new THREE.Vector4() }, uLampY: { value: new THREE.Vector2() },
         uLampCol: { value: new THREE.Color(1.0, 0.74, 0.46) }, uShopCol: { value: new THREE.Color(1.0, 0.8, 0.55) }, uCamWorld: { value: new THREE.Matrix4() },
       }, { toneMapped: true }),
@@ -208,7 +229,6 @@ export class RealLook {
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.m.fin); this.quad.frustumCulled = false;
     this.post = new THREE.Scene(); this.post.add(this.quad);
     this.ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    this.size = new THREE.Vector2(1, 1);
     this.resize();
   }
   /** weather: the haze colour (the horizon), the sun's colour and direction (world) for the glow toward the sun, how thick the air is */
@@ -260,6 +280,8 @@ export class RealLook {
     }
     if (this.sunDir) fin.uSunView.value.copy(this.sunDir).transformDirection(cam.matrixWorldInverse);
     fin.uTime.value = (fin.uTime.value + 1.7) % 100;
+    fin.uTape.value = TAPE.on ? 1 : 0; if (!STILL) fin.uTapeT.value = (performance.now() / 1000) % 64;
+    fin.uTapeA.value.set(TAPE.fringe, TAPE.corner, TAPE.line, TAPE.grain); fin.uTapeB.value.set(TAPE.sat, TAPE.con, TAPE.lift);
     this.quad.material = this.m.fin; r.setRenderTarget(null); r.render(this.post, this.ortho);
   }
 }
