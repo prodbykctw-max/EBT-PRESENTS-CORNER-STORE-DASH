@@ -2,6 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../public/dash3d/map.js';
+import { readFileSync } from 'node:fs';
+// (people.js draws with three.js at the bottom; its talk and movement at the top are plain code, so node loads only that half)
+const src = readFileSync(new URL('../public/dash3d/people.js', import.meta.url), 'utf8').split('// ---- drawing ----')[0].replace("'./map.js'", `'${new URL('../public/dash3d/map.js', import.meta.url).href}'`);
+const P = await import('data:text/javascript,' + encodeURIComponent(src));
 const rng = (s) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 
 test('every item, register and spawn can be reached on foot', () => {
@@ -43,4 +47,14 @@ test('it is a game: a simple player wins some and loses some; standing still los
   let w = 0, ts = []; const N = 80; for (let s = 1; s <= N; s++) { const g = play(s); if (g.won) { w++; ts.push(g.t); } assert.ok(!g.timeout, 'stuck run ' + s); }
   console.log(`  bot wins ${w}/${N}, median ${ts.sort((a, b) => a - b)[ts.length >> 1]?.toFixed(0)} s`); assert.ok(w > N * 0.2 && w < N);
   let c = 0; for (let s = 1; s <= 8; s++) { const b = new M.Bully(rng(s)), you = { ...M.SPAWN, speed: 0 }; for (let t = 0; t < 180; t += 1 / 60) if (b.step(1 / 60, you, 0) === 'caught') { c++; break; } } assert.ok(c >= 6, 'standing still caught ' + c);
+});
+
+test('everyone in the store stands on open floor, keeps moving, and leaves you room to pass', () => {
+  const f = new P.Folk(), far = { x: 16, z: 28, v: 0 }, seen = {}; for (let t = 0; t < 120; t += 1 / 30) { f.step(1 / 30, far, far, null); for (const p of f.list) { for (const b of M.SOLIDS) assert.ok(!(p.x > b.x0 - 0.1 && p.x < b.x1 + 0.1 && p.z > b.z0 - 0.1 && p.z < b.z1 + 0.1), p.id + ' in a shelf'); (seen[p.id] ||= new Set()).add(Math.round(p.x)); if (p.walk && p.z < 24) assert.ok([-1.1, -1, -0.9, 0.9, 1, 1.1].some((d) => M.SOLIDS.every((b) => !(p.x > b.x0 - 0.3 && p.x < b.x1 + 0.3 && p.z + d > b.z0 - 0.3 && p.z + d < b.z1 + 0.3))), p.id + ' blocks the aisle'); } }
+  for (const p of f.list) if (p.walk) assert.ok(seen[p.id].size > 3, p.id + ' never walks');
+  const you = { x: f.list[4].x, z: f.list[4].z - 0.3 }; f.push(you, M.YOU.r); assert.ok(Math.hypot(you.x - f.list[4].x, you.z - f.list[4].z) > 0.5);
+});
+test('every conversation can be finished, and paying is always possible', () => {
+  const items = M.placeItems(rng(2)), g = (left, all, shout = true) => ({ left, near: (i) => i.x, shout, all });
+  for (const c of P.CAST) for (const [left, all] of [[items, false], [[items[0]], false], [[], true]]) for (const shout of [true, false]) { const walk = (step, depth) => { assert.ok(depth < 6); const t = P.talk(c, g(left, all, shout), step); assert.ok(t.say && t.say.length < 74, t.say); assert.ok(!/undefined/.test(t.say)); for (const o of t.opts || []) walk(o.go, depth + 1); return t; }; const t = walk('hi', 0); if (c.job && all) assert.ok(t.opts.some((o) => o.go === 'pay')); }
 });

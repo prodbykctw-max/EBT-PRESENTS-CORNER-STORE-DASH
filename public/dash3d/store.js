@@ -13,7 +13,7 @@ export function lightMap() {
   const val = new Float32Array(nx * nz * 2), ok = new Uint8Array(nx * nz);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const x = (i + 0.5) * c, z = (j + 0.5) * c, k = j * nx + i; if (solid(x, z)) continue; ok[k] = 1; let on = 0, fl = 0;
-    for (const p of PANELS) { if (p.state === 'dead') continue; const r2 = (p.x - x) ** 2 + (p.z - z) ** 2; if (r2 > 64) continue; let v = 0; for (const o of [-0.25, 0.25]) if (clearLine(x, z, p.x + o, p.z + o * 0.6)) v += 0.5; if (!v) continue; const h = 1.55, e = 0.95 * v * (h * h * h * h) / Math.pow(h * h + r2, 2); if (p.state === 'flicker') fl += e; else on += e; }
+    for (const p of PANELS) { if (p.state === 'dead') continue; const r2 = (p.x - x) ** 2 + (p.z - z) ** 2; if (r2 > 64) continue; let v = 0; for (const o of [-0.25, 0.25]) if (clearLine(x, z, p.x + o, p.z + o * 0.6)) v += 0.5; if (!v) continue; const h = 1.95, e = 0.92 * v * (h * h * h * h) / Math.pow(h * h + r2, 2); if (p.state === 'flicker') fl += e; else on += e; }
     val[k * 2] = on; val[k * 2 + 1] = fl;
   }
   for (let pass = 0; pass < 3; pass++) { const add = []; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; if (ok[k]) continue; let a = 0, b = 0, n = 0; for (const [q, w] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const I = i + q, J = j + w; if (I < 0 || J < 0 || I >= nx || J >= nz || !ok[J * nx + I]) continue; a += val[(J * nx + I) * 2]; b += val[(J * nx + I) * 2 + 1]; n++; } if (n) add.push([k, a / n, b / n]); } for (const [k, a, b] of add) { val[k * 2] = a; val[k * 2 + 1] = b; ok[k] = 1; } }
@@ -30,7 +30,7 @@ function panelMap() {
 }
 
 // ---- the shader ----
-export const U = { uLM: { value: null }, uPan: { value: null }, uFlick: { value: 1 }, uFog: { value: 10.5 }, uAmb: { value: 0.022 }, uFlash: { value: 0 }, uFPos: { value: new THREE.Vector3() }, uFDir: { value: new THREE.Vector3(0, 0, -1) }, uDirect: { value: 0 }, uTime: { value: 0 } };
+export const U = { uLM: { value: null }, uPan: { value: null }, uFlick: { value: 1 }, uFog: { value: 30 }, uAmb: { value: 0.2 }, uFlash: { value: 0 }, uFPos: { value: new THREE.Vector3() }, uFDir: { value: new THREE.Vector3(0, 0, -1) }, uDirect: { value: 0 }, uTime: { value: 0 } };
 export const TONE = `vec3 tone(vec3 c){ c *= 1.18; c = (c*(2.51*c+0.03))/(c*(2.43*c+0.59)+0.14); return clamp(c,0.,1.); }`;
 export function material(map, { shine = 0, double = false, transparent = false } = {}) {
   return new THREE.ShaderMaterial({
@@ -42,10 +42,10 @@ void main(){ vUv = uv; vC = color; vG = glow; vec4 w = modelMatrix * vec4(positi
 varying vec2 vUv; varying vec3 vC, vW, vN; varying float vG;
 ${TONE}
 void main(){
-  vec4 t = texture2D(map, vUv); ${transparent ? '' : 'if (t.a < .5) discard;'} vec3 alb = t.rgb * vC; alb = mix(vec3(dot(alb, vec3(.3, .59, .11))), alb, .68) * .8; vec3 n = normalize(vN), v = vW - cameraPosition; float d = length(v);
+  vec4 t = texture2D(map, vUv); ${transparent ? '' : 'if (t.a < .5) discard;'} vec3 alb = t.rgb * vC; alb = mix(vec3(dot(alb, vec3(.3, .59, .11))), alb, .8) * .9; vec3 n = normalize(vN), v = vW - cameraPosition; float d = length(v);
   vec2 lm = texture2D(uLM, (vW.xz + n.xz * .3) / vec2(${W.toFixed(1)}, ${D.toFixed(1)})).rg * ${LM.scale.toFixed(1)}; float L = lm.r + lm.g * uFlick;
   float hgt = mix(.5, 1.12, smoothstep(0., 2.1, vW.y)), face = n.y > .5 ? 1.1 : (n.y < -.5 ? .22 : .92);
-  vec3 col = alb * (uAmb * vec3(.85,.9,1.) + L * hgt * face * vec3(1., .975, .93));
+  vec3 col = alb * (uAmb * vec3(1.,.97,.92) + L * hgt * face * vec3(1., .975, .93));
   if (uFlash > .001) { vec3 f = vW - uFPos; float fd = length(f); f /= fd; float c = smoothstep(.86, .975, dot(f, uFDir)); col += alb * uFlash * c * max(.15, -dot(f, n)) * 1.9 / (1. + fd * fd * .09) * vec3(1.,.97,.88); }
   float g = vG > 9.5 ? (vG - 10.) * uFlick : vG; col += alb * (g + uBoost);
   if (uShine > 0.) { vec3 r = reflect(v / d, n); vec2 wob = (t.rg - .5) * .5; vec2 p = vW.xz + (r.xz / max(r.y, .05)) * ${H.toFixed(1)} + wob; vec2 q = texture2D(uPan, p / vec2(${W.toFixed(1)}, ${D.toFixed(1)})).rg; float fr = .05 + .55 * pow(1. - max(dot(-v / d, n), 0.), 3.); col += (q.r + q.g * uFlick) * fr * uShine * (.35 + t.g) * vec3(1.,.98,.95); }
@@ -122,7 +122,7 @@ export class Store {
     const tile = new Buf(), carp = new Buf(), ceil = new Buf(), conc = new Buf(), sg = new Buf(), S = 3.84;
     const fl = (b, x0, z0, x1, z1, t) => { for (let x = x0; x < x1; x += 4) for (let z = z0; z < z1; z += 4) { const X = Math.min(x1, x + 4), Z = Math.min(z1, z + 4); b.quad([x, 0, Z], [X, 0, Z], [X, 0, z], [x, 0, z], [0, 1, 0], [x / t, -Z / t, X / t, -z / t]); } };
     fl(tile, 0, 0, 17.2, 24.3, S); fl(tile, 17.2, 0, W, 13, S); fl(carp, 17.2, 13, W, 24.3, 2.4); fl(carp, 0, 24.3, W, D, 2.4);
-    for (let x = 0; x < W; x += 4) for (let z = 0; z < D; z += 4) { const X = Math.min(W, x + 4), Z = Math.min(D, z + 4); ceil.quad([x, H, z], [X, H, z], [X, H, Z], [x, H, Z], [0, -1, 0], [x / 1.2, z / 1.2, X / 1.2, Z / 1.2], [2.0, 1.93, 2.05]); }
+    for (let x = 0; x < W; x += 4) for (let z = 0; z < D; z += 4) { const X = Math.min(W, x + 4), Z = Math.min(D, z + 4); ceil.quad([x, H, z], [X, H, z], [X, H, Z], [x, H, Z], [0, -1, 0], [x / 1.2, z / 1.2, X / 1.2, Z / 1.2], [2.5, 2.42, 2.38]); }
     // the panels: a lit one is a glowing lens; a dead one is a dark lens in a pale frame that still catches a little light, as in the reel
     const lens = A.SIGNS.light, white = A.SIGNS.white, R = ([u, v, w, h]) => [u, v, u + w, v + h];
     for (const p of PANELS) { const a = 0.6, b = 0.6, y = H - 0.012, dead = p.state === 'dead'; sg.box(p.x - a / 2, y - 0.004, p.z - b / 2, p.x + a / 2, H, p.z + b / 2, R(lens), dead ? C('#1b1a20') : [1, 0.985, 0.97], { glow: dead ? 0.02 : p.state === 'flicker' ? 12.6 : 2.6, faces: 'b' }); for (const [x0, z0, x1, z1] of [[-a / 2 - 0.03, -b / 2 - 0.03, a / 2 + 0.03, -b / 2], [-a / 2 - 0.03, b / 2, a / 2 + 0.03, b / 2 + 0.03], [-a / 2 - 0.03, -b / 2, -a / 2, b / 2], [a / 2, -b / 2, a / 2 + 0.03, b / 2]]) sg.box(p.x + x0, y - 0.02, p.z + z0, p.x + x1, H, p.z + z1, R(white), C('#b9b7bd'), { glow: 0.16, faces: 'bnsew' }); }
