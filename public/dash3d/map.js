@@ -28,11 +28,11 @@ export const PADS = REGISTERS.map((r) => ({ x: r.x0 - 0.75, z: (r.z0 + r.z1) / 2
 export const STOCK = { x0: 24.2, z0: 3.4, x1: R1, z1: 12.9 };
 export const CARTS = [{ x0: 9.2, z0: 27.3, x1: 13.0, z1: D }, { x0: 19.0, z0: 27.3, x1: 22.8, z1: D }];
 export const PILLARS = [[1.1, 13.8], [29.95, 13.8]].map(([x, z]) => ({ x0: x - 0.28, z0: z - 0.28, x1: x + 0.28, z1: z + 0.28 }));
-export const PROPS = { wet: { x: 7.6, z: 6.2 }, bucket: { x: 8.05, z: 5.72, r: 0.2 }, tv: { x0: 23.0, z0: 25.9, x1: 23.9, z1: 26.6 } };
+export const PROPS = { wet: { x: 7.6, z: 6.2 }, bucket: { x: 8.68, z: 5.72, r: 0.2 }, tv: { x0: 23.0, z0: 25.9, x1: 23.9, z1: 26.6 } };
 /** everything you cannot walk through */
 /** cardboard boxes left along the walls: [x, z, size, y] */
 export const BOXES = [[0.42, 9.2, 0.5, 0], [0.4, 9.25, 0.42, 0.5], [0.45, 19.6, 0.55, 0], [30.55, 8.3, 0.52, 0], [30.55, 8.95, 0.45, 0], [30.6, 20.6, 0.5, 0], [30.6, 20.6, 0.4, 0.5]];
-export const SOLIDS = [...FIXTURES, ...REGISTERS, STOCK, ...CARTS, ...PILLARS, { x0: 7.86, z0: 5.3, x1: 8.24, z1: 5.92 }, PROPS.tv, ...BOXES.filter((b) => !b[3]).map(([x, z, s]) => ({ x0: x - s / 2, z0: z - s / 2, x1: x + s / 2, z1: z + s / 2 }))];
+export const SOLIDS = [...FIXTURES, ...REGISTERS, STOCK, ...CARTS, ...PILLARS, { x0: 8.49, z0: 5.3, x1: 8.87, z1: 5.92 }, PROPS.tv, ...BOXES.filter((b) => !b[3]).map(([x, z, s]) => ({ x0: x - s / 2, z0: z - s / 2, x1: x + s / 2, z1: z + s / 2 }))];
 /** what blocks light and sight (over eye height) */
 export const TALL = [...FIXTURES, STOCK, ...PILLARS];
 
@@ -53,7 +53,7 @@ export const HERO_TIER = 2;
 export const SLOTS = [0.17, 0.39, 0.62, 0.84]; export const SLOT_W = 0.52;
 /** every item's place this run: on its shelf's south face (the face the overhead game has it on), eye-level deck */
 export function placeItems(rand) {
-  return ITEMS.map((it) => { const f = FIXTURES.find((q) => q.id === it.fix), x = f.x0 + (f.x1 - f.x0) * SLOTS[Math.min(SLOTS.length - 1, Math.floor(rand() * SLOTS.length))]; return { ...it, x, y: f.style === 'produce' ? 1.24 : SHELF_Y[HERO_TIER], z: f.z1 - 0.3 }; });
+  return ITEMS.map((it) => { const f = FIXTURES.find((q) => q.id === it.fix), x = f.x0 + (f.x1 - f.x0) * SLOTS[Math.min(SLOTS.length - 1, Math.floor(rand() * SLOTS.length))]; return { ...it, x, y: f.style === 'produce' ? 1.24 : SHELF_Y[HERO_TIER], z: f.z1 - 0.17 }; });
 }
 export const heroGap = (f, tier, dir, s) => dir === 's' && tier === HERO_TIER && ITEMS.some((i) => i.fix === f.id) && SLOTS.some((q) => Math.abs(q * (f.x1 - f.x0) - s) < SLOT_W / 2);
 
@@ -134,40 +134,31 @@ export function findPath(ax, az, bx, bz) {
   while (k < cells.length) { let q = k; for (let t = cells.length - 1; t > k; t--) if (clearLine(px, pz, cells[t][0], cells[t][1], SOLIDS, BR - 0.04)) { q = t; break; } [px, pz] = cells[q]; out.push([px, pz]); k = q + 1; }
   return out;
 }
-/** the aisle you are standing in, for the line under PLAY */
-export function where(x, z) {
-  const side = x < L1 ? 'L' : x > R0 ? 'R' : 'M';
-  if (z > 24.3) return 'FRONT DOORS';
-  if (side === 'M' || x < L0 || x > R1) return side === 'M' ? 'MAIN WALKWAY' : x < L0 ? 'WEST WALL' : 'EAST WALL';
-  const rows = FIXTURES.filter((f) => (side === 'L') === (f.x0 < 16)); let up = null, dn = null;
-  for (const f of rows) { if (f.z1 <= z + 0.3 && (!up || f.z1 > up.z1)) up = f; if (f.z0 >= z - 0.3 && (!dn || f.z0 < dn.z0)) dn = f; }
-  if (side === 'R' && z > 3 && z < 13) return 'CHECKOUT';
-  const n = [up && up.name, dn && dn.name].filter(Boolean); return [...new Set(n)].join(' · ');
-}
-
 // ---- the bully ----
-export const BULLY = { wait: 7, hunt: 2.2, chase: 2.8, perItem: 0.12, cap: 3.6, see: 12, hearRun: 8, hearWalk: 2.8, lunge: 4.7, lungeAt: 2.5, tell: 0.5, lungeT: 0.55, rest: 2.6, catch: 0.78 };
+// circle: he only comes after you inside it (he sees you, or hears you run). lose: get this far away and he gives up. Outside, he walks the store.
+export const BULLY = { wait: 7, hunt: 2.2, chase: 2.8, perItem: 0.12, cap: 3.6, circle: 8, lose: 11, hearWalk: 2.8, lunge: 4.7, lungeAt: 2.5, tell: 0.5, lungeT: 0.55, rest: 2.6, catch: 0.78 };
 export const YOU = { walk: 2.3, run: 4.25, r: 0.3 };
 export class Bully {
   constructor(rand = Math.random) { this.rand = rand; this.reset(); }
-  reset() { Object.assign(this, { x: BULLY_SPAWN.x, z: BULLY_SPAWN.z, yaw: Math.PI, v: 0, stun: 0, mode: 'wait', t: 0, path: [], replan: 0, last: null, lung: 0, tellT: 0, cool: 0, sees: false }); }
+  reset() { Object.assign(this, { x: BULLY_SPAWN.x, z: BULLY_SPAWN.z, yaw: Math.PI, v: 0, stun: 0, mode: 'wait', t: 0, path: [], replan: 0, last: null, lung: 0, tellT: 0, cool: 0, sees: false, leg: 0, quit: false }); }
   /** one step. you: { x, z, speed }, items: how many you have. scale: slower in a headset. Returns 'caught' or null */
   step(dt, you, items, scale = 1) {
     const B = BULLY, dx = you.x - this.x, dz = you.z - this.z, d = Math.hypot(dx, dz); this.t += dt; this.cool -= dt; this.replan -= dt;
     if (this.mode === 'wait') { if (this.t < B.wait) return null; this.mode = 'hunt'; this.last = null; this.entered = true; }
     if (this.stun > 0) { this.stun -= dt; this.v *= Math.exp(-dt * 10); this.yaw += (((Math.atan2(dx, dz) - this.yaw + Math.PI) % 6.2832 + 6.2832) % 6.2832 - Math.PI) * Math.min(1, dt * 3); this.lung = this.tellT = 0; return null; }   // told to stand still
-    this.sees = d < B.see && clearLine(this.x, this.z, you.x, you.z);
-    const hears = d < (you.speed > 3 * scale ? B.hearRun : you.speed > 0.4 ? B.hearWalk : 0);
+    this.sees = d < (this.mode === 'chase' ? B.lose : B.circle) && clearLine(this.x, this.z, you.x, you.z);
+    const hears = d < (you.speed > 3 * scale ? B.circle : you.speed > 0.4 ? B.hearWalk : 0);
     if (this.sees || hears) { this.last = { x: you.x, z: you.z }; if (this.mode !== 'chase') { this.mode = 'chase'; this.replan = 0; this.spotted = true; } this.lost = 0; } else if (this.mode === 'chase') { this.lost = (this.lost || 0) + dt; }
+    if (this.mode === 'chase' && d > B.lose) { this.mode = 'hunt'; this.path = []; this.replan = 0; this.last = null; this.quit = true; }
     let sp = (this.mode === 'chase' ? Math.min(B.cap, B.chase + B.perItem * items) : B.hunt) * scale;
     if (this.tellT > 0) { this.tellT -= dt; sp *= 0.35; if (this.tellT <= 0) this.lung = B.lungeT; } else if (this.lung > 0) { this.lung -= dt; sp = B.lunge * scale; if (this.lung <= 0) this.cool = B.rest; } else if (this.sees && d < B.lungeAt * Math.max(scale, 0.7) && d > 1 && this.cool <= 0) this.tellT = B.tell;
     if (this.replan <= 0 || !this.path.length) {
       this.replan = this.mode === 'chase' ? 0.3 : 1.2;
       if (this.mode === 'chase' && this.last) {
-        if (!this.sees && Math.hypot(this.last.x - this.x, this.last.z - this.z) < 0.7 && this.lost > 0.6) { this.mode = 'hunt'; this.path = []; } else this.path = findPath(this.x, this.z, this.last.x, this.last.z);
+        if (!this.sees && Math.hypot(this.last.x - this.x, this.last.z - this.z) < 0.7 && this.lost > 0.6) { this.mode = 'hunt'; this.path = []; this.quit = true; } else this.path = findPath(this.x, this.z, this.last.x, this.last.z);
       }
-      if (this.mode === 'hunt' && !this.path.length) {   // looks around the part of the store you are in
-        for (let k = 0; k < 12; k++) { const a = this.rand() * 6.283, r = 4 + this.rand() * 8, x = you.x + Math.cos(a) * r, z = you.z + Math.sin(a) * r; if (free(x, z)) { this.path = findPath(this.x, this.z, x, z); break; } }
+      if (this.mode === 'hunt' && !this.path.length) {   // walks the store; every third leg goes by your part of it
+        for (let k = 0; k < 12; k++) { const by = this.leg % 3 === 2, a = this.rand() * 6.283, r = 3 + this.rand() * 6, x = by ? you.x + Math.cos(a) * r : 1 + this.rand() * (W - 2), z = by ? you.z + Math.sin(a) * r : 1.8 + this.rand() * (D - 4); if (free(x, z)) { this.leg++; this.path = findPath(this.x, this.z, x, z); break; } }
       }
     }
     let left = sp * dt, ox = this.x, oz = this.z;
