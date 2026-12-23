@@ -197,8 +197,8 @@ function kernel(n) {
 
 export class RealLook {
   /** tier: { mobile, ao: 'half' | 'full', aoSamples, bloomLevels, bloom, msaa } */
-  constructor(renderer, scene, camera, { mobile = false, sun = null } = {}) {
-    Object.assign(this, { renderer, scene, camera, sun, mobile });
+  constructor(renderer, scene, camera, { mobile = false, sun = null, tape = false } = {}) {
+    Object.assign(this, { renderer, scene, camera, sun, mobile, tape });   // tape: the drive only (the overhead 3D store uses this class too and keeps its own look)
     this.tier = { aoScale: mobile ? 0.5 : 1, aoSamples: mobile ? 8 : 14, bloomLevels: mobile ? 4 : 5, bloom: mobile ? 0.55 : 0.7 };
     this.fx = { ao: true, bloom: true, haze: true, grade: true };
     this.aoActive = true;       // drive.js's adaptive resolution drops this first (setAO)
@@ -280,7 +280,7 @@ export class RealLook {
     }
     if (this.sunDir) fin.uSunView.value.copy(this.sunDir).transformDirection(cam.matrixWorldInverse);
     fin.uTime.value = (fin.uTime.value + 1.7) % 100;
-    fin.uTape.value = TAPE.on ? 1 : 0; if (!STILL) fin.uTapeT.value = (performance.now() / 1000) % 64;
+    fin.uTape.value = this.tape && TAPE.on ? 1 : 0; if (!STILL) fin.uTapeT.value = (performance.now() / 1000) % 64;
     fin.uTapeA.value.set(TAPE.fringe, TAPE.corner, TAPE.line, TAPE.grain); fin.uTapeB.value.set(TAPE.sat, TAPE.con, TAPE.lift);
     this.quad.material = this.m.fin; r.setRenderTarget(null); r.render(this.post, this.ortho);
   }

@@ -2646,7 +2646,20 @@ function drawList(g){
   }
 }
 /* ---------- render ---------- */
+/* The phone can wipe the graphics memory of a running page (short of memory, or coming back from another app). The 3D store's context and the
+   `board` canvas are both in it, so both went at once and the store was a black room (owner's screenshot, Dec 22 2026). The board is opaque
+   everywhere, so a see-through pixel means it was wiped: from then on it is drawn from the picture itself, which the phone can always decode again. */
+var boardImg=null, boardProbe=null, boardAt=0;
+function boardCheck(now){
+  if(board===boardImg || !boardImg || now-boardAt<700) return; boardAt=now;
+  try{
+    if(!boardProbe){ var c=document.createElement("canvas"); c.width=c.height=1; boardProbe=c.getContext("2d",{willReadFrequently:true}); }
+    boardProbe.clearRect(0,0,1,1); boardProbe.drawImage(board,IW>>1,IH>>1,1,1,0,0,1,1);
+    if(boardProbe.getImageData(0,0,1,1).data[3]<250) board=boardImg;
+  }catch(e){ board=boardImg; }
+}
 function draw(){
+  boardCheck(performance.now());
   var g=vctx;
   g.imageSmoothingEnabled=false;
   if(store3dOn()){ draw3DOverlay(g); return; }   // 3D store: the store itself is the 3D canvas under this one
@@ -2851,7 +2864,7 @@ function buildStore3D(delay){   // the build (geometry, textures, the people, sh
       var cv=document.createElement("canvas"); cv.id="store3d"; cv.setAttribute("aria-hidden","true");
       cv.style.cssText="position:fixed;left:0;top:0;z-index:0;pointer-events:none;visibility:hidden";
       document.body.insertBefore(cv, view); S3.cv=cv;
-      cv.addEventListener("webglcontextlost",function(e){ e.preventDefault(); store3dFail(new Error("WebGL context lost")); });
+      cv.addEventListener("webglcontextlost",function(e){ e.preventDefault(); if(boardImg) board=boardImg; store3dFail(new Error("WebGL context lost")); store3dAgain(); });
       var coarse=typeof matchMedia==="function" && matchMedia("(pointer: coarse)").matches;
       var st=new a[0].Store3D(cv,{layout:a[1], mobile:coarse, lampVis:a[2], hold:function(){ return S.mode==="drive" && !S3.arrived; }});   // (started on the title: it waits out the drive until the arrival shot)
       return st.init().then(function(){
@@ -2893,6 +2906,15 @@ function store3dGate(){
     if(performance.now()-S3.gate0>lim){ store3dFail(new Error("took longer than "+Math.round(lim/1000)+" seconds (stopped at: "+S3.state+")")); }   // never leaves START stuck
     setTimeout(store3dGate,200);
   }
+}
+// after a wipe: this run goes on in the painted store; the 3D one is built again, once, when no run is on, for the next run
+function store3dAgain(){
+  if(S3.again) return; S3.again=true; var idle=0;
+  var t=setInterval(function(){
+    idle=(S.mode==="play"||S.mode==="paused"||S.mode==="drive"||document.hidden)? 0 : idle+1;
+    if(idle<5) return; clearInterval(t); if(S3.state!=="failed") return;
+    S3.state=""; S3.err=""; S3.gate0=0; S3.a={}; buildStore3D(0);
+  },1000);
 }
 function store3dFail(e){
   if(S3.state==="failed") return;
@@ -3310,7 +3332,7 @@ function init(){
     });
   }
   img.onload=function(){
-    board=document.createElement("canvas"); board.width=IW; board.height=IH;
+    boardImg=img; board=document.createElement("canvas"); board.width=IW; board.height=IH;
     board.getContext("2d").drawImage(img,0,0);
     buildMasks(board);
     var sp=snapToField(SPAWN_P.x,SPAWN_P.y); SPAWN_P=sp;

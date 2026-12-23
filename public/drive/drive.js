@@ -252,7 +252,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   // clean out to ~1 km.
   const camera = new THREE.PerspectiveCamera(42, 1, 2, 3000);
   // the look pass: GTA Chinatown Wars ink + comic shading, or the realistic look's post chain (the same API: target, resize, render)
-  const comic = RL ? new RL.RealLook(renderer, scene, camera, { mobile: MOBILE }) : new Look(renderer, scene, camera, { mobile: MOBILE });
+  const comic = RL ? new RL.RealLook(renderer, scene, camera, { mobile: MOBILE, tape: true }) : new Look(renderer, scene, camera, { mobile: MOBILE });
   if (frozen()) await macrotask();
 
   // shared tiling textures come from the hero glTF materials, so they download once
