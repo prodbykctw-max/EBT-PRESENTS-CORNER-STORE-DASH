@@ -17,6 +17,8 @@ import { GLOW } from './daylight.js';
 import { lampPools, lightHero, shopSpill, lampLight } from './streetlight.js';
 export { RealLook } from './real-post.js';
 export { carLights } from './streetlight.js';
+export { CarDamage, TyreFX } from './wreck.js';
+export { GRASS_CAR } from './landscape.js';
 
 const W = new THREE.Vector3(0.2126, 0.7152, 0.0722);
 

@@ -5,6 +5,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { LEVEL } from './levels.js';
 import { bakedGeometry, propMaterial } from './runner.js';
 import { drain, slicer } from './steps.js';
+import { look } from './mode.js';
 
 const hash = (n) => { n = (n ^ 61) ^ (n >>> 16); n = Math.imul(n, 9); n ^= n >>> 4; n = Math.imul(n, 0x27d4eb2d); return ((n ^ (n >>> 15)) >>> 0) / 4294967296; };
 let seed = 7; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647; // deterministic scatter
@@ -218,6 +219,7 @@ export function* buildCoverSteps(W, ground, tex, streets) {
 export function buildGrass(W, ground, route, streets, isFree, tex) {
   const group = new THREE.Group(); group.name = 'grass';
   if (!tex.tuft) return group;
+  if (look.real) return lushGrass(group, W, ground, route, streets, isFree, tex);
   const phone = matchMedia('(pointer: coarse)').matches, step = phone ? 1.3 : 0.95, NEAR = 55, CAP = phone ? 16000 : 36000;
   const onRoad = (x, y) => !!streets.index.covering(x, y, null, 0.8);
   const pts = [];
@@ -283,6 +285,107 @@ export function buildGrass(W, ground, route, streets, isFree, tex) {
       const [x0, x1, y0, y1] = im.userData.box, dx = Math.max(x0 - cx, 0, cx - x1), dy = Math.max(y0 - cy, 0, cy - y1);
       im.visible = dx * dx + dy * dy < 55.5 * 55.5;
     }
+  };
+  return group;
+}
+
+// ------------------------------------------------------------------ the realistic look's grass
+/** the grass's one-line knobs. step: metres between tufts beside the road (they thin out to `far` times that at `reach` m from the route); cap: the most tufts */
+export const LAWN = { reach: 50, step: 0.62, stepPhone: 0.95, far: 2.6, cap: 42000, capPhone: 15000, tile: 50 };
+/** what pushes the grass about: the car (x, z, speed m/s, and its direction x, z). drive.js moves it */
+export const GRASS_CAR = { pos: { value: new THREE.Vector3(1e6, 1e6, 0) }, dir: { value: new THREE.Vector2(0, 1) } };
+/** Dec 24 2026 (owner: improve the grass, Forza as the reference). The comic look keeps buildGrass above exactly as it was. Two faults of that one, not here: it asked
+ *  route.distTo() how far a park's MIDDLE is, which only answers near the route, so every big park beside the road was skipped (the lawn you start on had no
+ *  grass on it: 3,694 tufts in the whole city); and /park/ also matched "parking", so weeds stood in the parking lots. */
+function lushGrass(group, W, ground, route, streets, isFree, tex) {
+  const phone = matchMedia('(pointer: coarse)').matches, R = LAWN.reach, step = phone ? LAWN.stepPhone : LAWN.step, cap = phone ? LAWN.capPhone : LAWN.cap;
+  // the route every 4 m, in 25 m cells: how far a point is from it, cheaply
+  const cells = new Map(), C = 25, end = route.length || route.total || route.L || 1200;
+  for (let s = 0; s < end; s += 4) { const q = route.at(s, 0), k = Math.floor(q.x / C) + ',' + Math.floor(q.y / C); (cells.get(k) || cells.set(k, []).get(k)).push(q.x, q.y); }
+  const near = new Map(), n = Math.ceil(R / C);
+  for (const k of cells.keys()) { const [a, b] = k.split(',').map(Number); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const q = (a + i) + ',' + (b + j); if (!near.has(q)) near.set(q, null); } }
+  const away = (x, y) => {
+    const a = Math.floor(x / C), b = Math.floor(y / C), k = a + ',' + b; if (!near.has(k)) return 1e9;
+    let l = near.get(k); if (!l) { l = []; for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const c = cells.get((a + i) + ',' + (b + j)); if (c) l.push(...c); } near.set(k, l); }
+    let m = 1e9; for (let i = 0; i < l.length; i += 2) { const dx = l[i] - x, dy = l[i + 1] - y; m = Math.min(m, dx * dx + dy * dy); } return Math.sqrt(m);
+  };
+  const pts = [], seen = new Set();
+  for (const a of W.areas || []) {
+    if (!/^(park|grass|wood)$/.test(a.kind)) continue;
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of a.pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(y0 / C); j <= Math.floor(y1 / C); j++) {
+      if (!near.has(i + ',' + j)) continue;
+      for (let u = Math.ceil(i * C / step); u * step < (i + 1) * C; u++) for (let w = Math.ceil(j * C / step); w * step < (j + 1) * C; w++) {
+        const h = hash(u * 7919 + w * 104729), h2 = hash(u * 31337 + w * 6971 + 5), x = (u + h - 0.5) * step, y = (w + h2 - 0.5) * step;
+        if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+        const d = away(x, y); if (d > R) continue;
+        const k = Math.max(0, d - 14) / (R - 14), keep = 1 / Math.pow(1 + (LAWN.far - 1) * k, 2);
+        if (hash(u * 911 + w * 3571 + 9) > keep || !pointInPoly(x, y, a.pts)) continue;
+        const id = u * 1e6 + w; if (seen.has(id)) continue;   // (parks overlap: one tuft per spot)
+        if (streets.index.covering(x, y, null, 0.8) || !isFree(x, y)) continue;
+        seen.add(id); pts.push([x, y, h, d]);
+      }
+    }
+  }
+  if (pts.length > cap) { pts.sort((a, b) => a[3] - b[3]); pts.length = cap; }   // over the limit: the ones furthest from the road go
+  const pos = [], uv = [], nor = [], idx = [];
+  for (const yaw of [0, Math.PI / 2]) {
+    const c = Math.cos(yaw) / 2, s = Math.sin(yaw) / 2, b = pos.length / 3;
+    pos.push(-c, 0, -s, c, 0, s, c, 1, s, -c, 1, -s); uv.push(0, 0, 1, 0, 1, 1, 0, 1); nor.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0); idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setIndex(idx);
+  const mat = new THREE.MeshStandardMaterial({ map: tex.tuft, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9, color: 0xffffff });
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { uWind: WIND, uCarP: GRASS_CAR.pos, uCarD: GRASS_CAR.dir });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+      uniform float uWind; uniform vec3 uCarP; uniform vec2 uCarD; varying float vTip; varying float vPatch; varying float vGust;`)
+      .replace('#include <uv_vertex>', `#include <uv_vertex>
+        vec3 gp = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+        float row = floor(fract(sin(dot(gp.xz, vec2(12.99, 78.23))) * 43758.5) * 4.0);
+        vMapUv.y = (vMapUv.y * 0.97 + 0.015 + row) / 4.0;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vec3 gw = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+        transformed.y *= 1.0 - smoothstep(36.0, 50.0, distance(cameraPosition.xz, gw.xz));   // sinks into the lawn far out
+        vTip = position.y;
+        vPatch = 0.5 + 0.25 * sin(gw.x * 0.21 + 1.7 * sin(gw.z * 0.13)) + 0.25 * sin(gw.z * 0.37 + gw.x * 0.09);
+        // wind: a gust front rolls across the lawn and each tuft shivers in it`)
+      .replace('#include <project_vertex>', `
+        vec4 mvPosition = instanceMatrix * vec4(transformed, 1.0);
+        float gust = 0.5 + 0.5 * sin(uWind * 1.3 - (gw.x * 0.8 + gw.z * 0.6) * 0.16); vGust = gust * gust;
+        vec2 bend = vec2(0.8, 0.6) * (0.03 + 0.13 * vGust) + vec2(sin(uWind * 3.1 + gw.x * 1.3), cos(uWind * 2.7 + gw.z * 1.1)) * 0.025;
+        // the car: tufts lean away from it, and are dragged along after it when it goes by fast
+        vec2 rel = gw.xz - uCarP.xy; float rd = length(rel), push = 1.0 - smoothstep(1.2, 5.5, rd);
+        bend += push * (rel / max(rd, 0.3) * (0.10 + 0.012 * uCarP.z) + uCarD * 0.012 * uCarP.z);
+        mvPosition.xz += bend * position.y; mvPosition.y -= dot(bend, bend) * 0.9 * position.y * transformed.y;
+        mvPosition = modelViewMatrix * mvPosition;
+        gl_Position = projectionMatrix * mvPosition;`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTip; varying float vPatch; varying float vGust;')
+      // dark at the roots, lighter and yellower at the tips; lusher and drier patches; the gust front shows as a paler band
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        diffuseColor.rgb *= mix(vec3(0.42, 0.50, 0.36), vec3(1.12, 1.12, 0.92), smoothstep(0.0, 0.75, vTip)) * mix(vec3(0.86, 1.0, 0.80), vec3(1.12, 1.04, 0.84), vPatch) * (1.0 + 0.12 * vGust * vTip);`)
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
+      // sun coming through the blades when you look towards it
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        #if NUM_DIR_LIGHTS > 0
+          totalEmissiveRadiance += diffuseColor.rgb * directionalLights[0].color * pow(clamp(-dot(directionalLights[0].direction, normalize(vViewPosition)), 0.0, 1.0), 2.0) * 0.22 * vTip;
+        #endif`);
+  };
+  mat.customProgramCacheKey = () => 'grass_lush';
+  const tiles = new Map(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), T = LAWN.tile;
+  for (const p of pts) { const k = Math.floor(p[0] / T) + ',' + Math.floor(p[1] / T); (tiles.get(k) || tiles.set(k, []).get(k)).push(p); }
+  for (const chunk of tiles.values()) {
+    const im = new THREE.InstancedMesh(geo, mat, chunk.length); let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    chunk.forEach(([x, y, h], i) => {
+      const w = 0.8 + h * 0.6; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      im.setMatrixAt(i, m4.compose(v.set(x, ground(x, y) + LEVEL.AREA, -y), q.setFromEuler(e.set(0, h * 40, 0)), sc.set(w, 0.2 + hash(Math.floor(h * 7e5)) * 0.2, w)));
+    });
+    im.receiveShadow = true; im.computeBoundingSphere(); im.name = 'grass_tufts'; im.userData.box = [x0, x1, y0, y1]; group.add(im);
+  }
+  group.userData.count = pts.length;
+  group.userData.cull = (cam) => {   // (a tile wholly past 50 m has sunk into the lawn: not sent)
+    const cx = cam.x, cy = -cam.z;
+    for (const im of group.children) { const [x0, x1, y0, y1] = im.userData.box, dx = Math.max(x0 - cx, 0, cx - x1), dy = Math.max(y0 - cy, 0, cy - y1); im.visible = dx * dx + dy * dy < 50.5 * 50.5; }
   };
   return group;
 }
