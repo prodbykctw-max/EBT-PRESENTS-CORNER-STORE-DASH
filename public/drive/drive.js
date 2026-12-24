@@ -415,6 +415,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   let wheelRoll = 0;
   scene.add(carRig);
   const fx = new ImpactFX(scene);
+  const wreck = RL ? new RL.CarDamage(carModel) : null, tyres = RL ? new RL.TyreFX(scene, { mobile: MOBILE }) : null;   // dents and scrapes; tyre marks, tyre smoke, hood steam (wreck.js)
 
   // ---------- parking space (painted box + beacon, the drop-off marker) ----------
   const spotGroup = new THREE.Group();
@@ -1461,6 +1462,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
           const cp = car.pose, ep = route.at(h.e.s, h.e.d);
           const at = toV3((cp.x + ep.x) / 2, (cp.y + ep.y) / 2, (cp.z + ep.z) / 2 + 0.6);
           fx.burst(at, new THREE.Vector3(Math.cos(cp.a), 0, -Math.sin(cp.a)), { power: h.power, kind: h.e.solid < 0.8 ? 'plastic' : 'metal', color: h.e.color });
+          if (wreck) wreck.hit(at, h.power, h.e.solid < 0.8 ? 'plastic' : 'metal');   // the metal moves where it was struck
         }
         if (h.busted) { bust(h.e); break; }
       }
@@ -1548,6 +1550,13 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
     crowd.update(dt, car, hornT);
     birds.update(dt, car, drove, hornT > 0 ? 1 : 0); updateBeacons(now);
     fx.update(dt, camera, renderer);
+    if (tyres) {   // the rear tyres: sliding, hard braking, or spinning away from a stop
+      const sp = Math.abs(car.v), S = THREE.MathUtils.smoothstep, live = state === 'driving';
+      const slide = S(Math.abs(car.ay), 7, 15) * S(sp, 6, 14), stop = braking && car.v > 5 ? 0.9 : 0, spin = keys.has('gas') && car.v > 0.4 ? 0.75 * (1 - S(car.v, 4, 8)) : 0;
+      carRig.updateMatrixWorld();
+      tyres.update(dt, carRig, live ? Math.max(slide, stop, spin, car.stun > 0 && sp > 4 ? 0.7 : 0) : 0, sp, live && wreck.hits >= 2 ? Math.min(1, (wreck.hits - 1) * 0.35) : 0);
+      const e = carRig.matrixWorld.elements; RL.GRASS_CAR.pos.value.set(carRig.position.x, carRig.position.z, sp); RL.GRASS_CAR.dir.value.set(-e[8], -e[10]);
+    }
     beacon.material.opacity = 0.12 + 0.08 * Math.sin(now / 250);
     spotGroup.visible = state === 'driving' || state === 'countdown' || (cutOn && !cutPlaced);   // (the held picture keeps its marker until it is dark)
     // the lines follow the lane being steered to (a lane tap swings them across); with the autopilot, the line it is steering
@@ -1825,7 +1834,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   } else { loadingScreen.remove(); go(); }
   }
   // test hooks (drive QA + screenshots)
-  Object.assign(api, { car, world, route, spot, keys, result, parkEntry, guide, camR: CAM_R, audio, fx, city, comic, adaptRes: { res, step: adaptRes, PR_MIN, PR_MAX },
+  Object.assign(api, { wreck, tyres, car, world, route, spot, keys, result, parkEntry, guide, camR: CAM_R, audio, fx, city, comic, adaptRes: { res, step: adaptRes, PR_MIN, PR_MAX },
     three: { scene, camera, carRig, THREE, renderer },
     ui: { flash, pop, bump, setHint, showBusted, gsap: G },   // the HUD's motion, for tests
     tick: (dt) => { tickDt = dt; try { frame(); } finally { tickDt = null; } },

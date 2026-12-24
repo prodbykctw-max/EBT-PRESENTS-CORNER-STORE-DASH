@@ -22,7 +22,7 @@ const CORE = ['drive.css', 'world.json', 'setback.json', 'hero.glb', 'props.glb'
 const SFX = ['engine_on.wav', 'engine_off.wav', 'squeal_loop.wav', 'screech.mp3', 'horn.mp3', 'horn_far.mp3', 'coin.mp3', 'crash_metal_1.mp3', 'crash_metal_2.mp3', 'crash_metal_3.mp3', 'crash_glass.mp3'].map((f) => 'sfx/' + f);
 // the realistic look (the default; ?look=comic never loads any of it)
 const REAL_TEX = ['brick_d', 'brick_n', 'conc_d', 'conc_n', 'curt_d', 'curt_n', 'pave_d', 'pave_n', 'asph_r', 'peel'].map((f) => `tex/real/${f}.webp`);
-const REAL_MODULES = ['real.js', 'real-post.js', 'cars.js', 'animals.js', 'people-alt.js', 'people-b.js'];
+const REAL_MODULES = ['real.js', 'real-post.js', 'wreck.js', 'cars.js', 'animals.js', 'people-alt.js', 'people-b.js'];
 
 const q = (k) => new URLSearchParams(location.search).get(k);
 const off = (v) => /^(none|0|off|false|no)$/i.test(v || '');
