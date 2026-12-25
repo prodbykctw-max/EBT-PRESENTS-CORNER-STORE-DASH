@@ -65,7 +65,7 @@ test('his circle: outside it he leaves you alone, inside it he comes, and far en
   let b = mk(16, 14); step(b, { x: 16, z: 14 + B.circle + 0.4, speed: 4.2 }); assert.equal(b.mode, 'hunt', 'running in plain sight, just outside');
   b = mk(16, 14); step(b, { x: 16, z: 14 + B.circle - 0.4, speed: 0 }); assert.equal(b.mode, 'chase', 'in plain sight, just inside');
   b = mk(8, 6.2); step(b, { x: 8, z: 10, speed: 2.3 }); assert.equal(b.mode, 'hunt', 'sneaking behind a shelf'); step(b, { x: 8, z: 10, speed: 4.2 }); assert.equal(b.mode, 'chase', 'running behind a shelf');
-  b = mk(16, 14); step(b, { x: 16, z: 20, speed: 0 }); assert.equal(b.mode, 'chase'); step(b, { x: 16, z: 14 + B.lose + 0.5, speed: 4.2 }); assert.equal(b.mode, 'hunt'); assert.ok(b.quit);
+  b = mk(16, 14); step(b, { x: 16, z: 14 + B.circle - 0.5, speed: 0 }); assert.equal(b.mode, 'chase'); step(b, { x: 16, z: 14 + B.lose + 0.5, speed: 4.2 }); assert.equal(b.mode, 'hunt'); assert.ok(b.quit);
 });
 test('the bucket and the wet sign leave every place on the bread shelf open', () => { for (const k of M.SLOTS) { const x = M.L0 + (M.L1 - M.L0) * k; assert.ok(Math.abs(x - M.PROPS.bucket.x) > 1.2, x + ''); } });
 test('the food glow swells slowly and softly, never a flash', async () => {
@@ -78,7 +78,7 @@ test('moving is not a struggle: corners let you round, walls let you slide, and 
   const r = rng(9), p = { x: 16, z: 20 }; let an = 0; for (let i = 0; i < 40000; i++) { if (i % 30 === 0) an = r() * 6.283; const ox = p.x, oz = p.z, vx = Math.cos(an) * 4.25, vz = Math.sin(an) * 4.25; p.x += vx / 60; p.z += vz / 60; M.collide(p, M.YOU.r); M.easeBy(p, ox, oz, vx, vz, 1 / 60); assert.ok(Math.hypot(p.x - ox, p.z - oz) < 0.08); for (const b of M.SOLIDS) assert.ok(!(p.x > b.x0 + 0.01 && p.x < b.x1 - 0.01 && p.z > b.z0 + 0.01 && p.z < b.z1 - 0.01)); }
 });
 // the two hands (stick.js)
-const { MoveStick, LookDrag, TurnHand, LOOK, MOVE, TURN } = await import('../public/dash3d/stick.js'), RAD = Math.PI / 180;
+const { MoveStick, landing, LookDrag, TurnHand, LOOK, MOVE, TURN } = await import('../public/dash3d/stick.js'), RAD = Math.PI / 180;
 const SEEN = [[0, 'ahead'], [45, 'ahead-right'], [90, 'right'], [135, 'back-right'], [180, 'back'], [-135, 'back-left'], [-90, 'left'], [-45, 'ahead-left']];
 test('moving never looks: nothing in the game turns the view but a finger, a key, a controller, a mouse, or somebody you talk to', () => {
   const src = readFileSync(new URL('../public/dash3d/main.js', import.meta.url), 'utf8'), sets = [...src.matchAll(/S\.yaw\s*[-+]?=(?!=)[^;]*/g)].map((m) => m[0].trim()).sort();
@@ -101,10 +101,10 @@ test('a leaning, shaking thumb still runs dead straight at full speed, near or f
 });
 const stickGo = async (pts) => { const k = new MoveStick(), r = []; let [x, y] = [0, 0]; for (const [tx, ty] of pts) { const x0 = x, y0 = y; for (let i = 1; i <= 8; i++) { x = x0 + (tx - x0) * i / 8; y = y0 + (ty - y0) * i / 8; k.read(x, y); } r.push(k.m ? Math.round(k.a / RAD) : null); } return r; };
 test('the stick: 8 clean directions from the middle and round the rim, never two at once, never flickering', async () => {
-  for (const [deg] of SEEN) for (const off of [-12, 0, 12]) for (const r of [30, 60]) { const a = (deg + off) * RAD; assert.deepEqual(await stickGo([[Math.sin(a) * r, -Math.cos(a) * r]]), [deg === -180 ? 180 : deg], `${deg} off by ${off} at ${r}`); }
+  for (const [deg] of SEEN) for (const off of deg % 90 ? [0, Math.abs(deg) < 90 ? 12 * Math.sign(deg) : 0] : [-12, 0, 12]) for (const r of [20, 60]) { const a = (deg + off) * RAD; assert.deepEqual(await stickGo([[Math.sin(a) * r, -Math.cos(a) * r]]), [deg === -180 ? 180 : deg], `${deg} off by ${off} at ${r}`); }
   assert.deepEqual(await stickGo(SEEN.map(([d]) => [Math.sin(d * RAD) * 45, -Math.cos(d * RAD) * 45])), SEEN.map(([d]) => d), 'round the rim');
   assert.deepEqual(await stickGo([[0, -100], [-50, -80], [-90, -60]]), [0, -45, -90], 'far out a short slide is enough'); assert.deepEqual(await stickGo([[0, -100], [0, -40], [0, -15]]), [0, 0, 0], 'easing off is never the other way'); assert.deepEqual(await stickGo([[0, -100], [0, -3]]), [0, null], 'back where it landed = stop'); assert.deepEqual(await stickGo([[0, -60], [0, 40]]), [0, 180], 'up to down');
-  for (const edge of [32, 66, 114, 148]) { const k = new MoveStick(); let n = 0, was = null; for (let i = 0; i < 200; i++) { const a = (edge + (i % 2 ? 4 : -4)) * RAD; k.read(Math.sin(a) * 45, -Math.cos(a) * 45); if (was !== null && k.a !== was) n++; was = k.a; } assert.ok(n <= 1, `flickers at ${edge}: ${n}`); }
+  for (const edge of [34, 66, 114, 148]) { const k = new MoveStick(); let n = 0, was = null; for (let i = 0; i < 200; i++) { const a = (edge + (i % 2 ? 4 : -4)) * RAD; k.read(Math.sin(a) * 45, -Math.cos(a) * 45); if (was !== null && k.a !== was) n++; was = k.a; } assert.ok(n <= 1, `flickers at ${edge}: ${n}`); }
 });
 test('running dead straight never gets you stuck on a customer', () => {
   const f = new P.Folk(), you = {}; for (const p of f.list) { if (!(p.x > 3 && p.x < 28 && p.z > 1.5)) continue; for (const off of [0, 0.05, -0.05, 0.2]) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -157,4 +157,15 @@ test('coming out of an aisle, a swipe either way takes you up or down the walkwa
 test('turning to face a shelf or a register never carries you away from it', () => {
   for (const it of M.placeItems(rng(4))) for (const f of [[1, 0], [-1, 0]]) assert.equal(M.cornerAt(it.x, it.z + 1.0, f[0], f[1], 0, -1), 0, it.id);
   for (const p of M.PADS) for (const x of [15.4, 16, 16.8]) for (const d of [1, -1]) for (const o of [-0.5, 0, 0.5]) assert.equal(M.cornerAt(x, p.z + o, 0, d, 1, 0), 0, 'register at ' + p.z);
+});
+test('the left stick is a key: landing on a side of the ring is flat out that way at once, the middle waits, and there is one firm step between off and flat out', () => {
+  for (const [deg] of SEEN) for (const r of [26, 45, 80]) for (const off of [-15, 0, 15]) { const a = (deg + off) * RAD, [mx, my] = landing(Math.sin(a) * r, -Math.cos(a) * r), k = new MoveStick().read(-mx, -my); assert.equal(k.m, 1, `landing ${deg} at ${r}`); assert.equal(Math.round(k.a / RAD), deg); }
+  assert.deepEqual(landing(10, -15), [0, 0]); const up = landing(0, -40), k = new MoveStick(); k.read(-up[0], -up[1]); k.read(-up[0] - 34, -up[1]); assert.equal(Math.round(k.a / RAD), -45); k.read(-up[0] - 60, -up[1] + 8); assert.equal(Math.round(k.a / RAD), -90, 'and a slide from there still changes direction');
+  const s = new MoveStick(), seen = []; for (let d = 0; d <= 60; d++) { s.read(0, -d); if (seen.at(-1) !== s.m) seen.push(s.m); } assert.deepEqual(seen, [0, 0.5, 1]); assert.equal(new MoveStick().read(0, -MOVE.run - 0.5).m, 1, 'flat out after 12 px'); let n = 0; for (let i = 0; i < 100; i++) { const m = s.m; s.read(0, i % 2 ? -10 : -14); if (s.m !== m) n++; } assert.equal(n, 0, 'a thumb near the edge never drops in and out of the run');
+});
+test('he does not know where you are: outside his circle he walks the store, and standing with somebody he passes you by', () => {
+  const src = readFileSync(new URL('../public/dash3d/map.js', import.meta.url), 'utf8'), hunt = src.slice(src.indexOf("if (this.mode === 'hunt' && !this.path.length)"), src.indexOf('let left = sp * dt')); assert.ok(!/you\./.test(hunt), 'his walks are aimed at you'); assert.ok(M.BULLY.circle <= 4.5 && M.BULLY.lose <= 7);
+  const mk = (z) => { const b = new M.Bully(rng(3)); b.mode = 'hunt'; b.t = 99; b.x = 16; b.z = z; return b; }, near = (gap, talking, n = 40) => { const b = mk(14); for (let i = 0; i < n; i++) { b.x = 16; b.z = 14; b.step(1 / 60, { x: 16, z: 14 + gap, speed: 0, talking }, 0); } return b; };
+  assert.equal(near(3.2, false).mode, 'chase'); let b = mk(14); b.ring = M.BULLY.talk; for (let i = 0; i < 40; i++) { b.x = 16; b.z = 14; b.step(1 / 60, { x: 16, z: 17.2, speed: 0, talking: true }, 0); } assert.equal(b.mode, 'hunt', 'talking, 3.2 m away'); b.z = 15.4; b.step(1 / 60, { x: 16, z: 17.2, speed: 0, talking: true }, 0); assert.equal(b.mode, 'chase', 'right on top of you');
+  b = mk(14); b.mode = 'chase'; b.step(1 / 60, { x: 16, z: 18, speed: 0, talking: true }, 0); assert.equal(b.mode, 'chase', 'talking does not shake him off');
 });

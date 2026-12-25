@@ -1,6 +1,6 @@
 // The store map: straight down, the front doors at the bottom, the way the overhead game shows it. The floor plan is drawn once per size
 // (from map.js, so it can never disagree with the store); you, him and the food are drawn over it. Nothing on it blinks.
-import { W, D, FIXTURES, REGISTERS, PADS, STOCK, CARTS, DOOR, BULLY } from './map.js';
+import { W, D, FIXTURES, REGISTERS, PADS, STOCK, CARTS, DOOR } from './map.js';
 const COL = { blue: '#4f86e0', maroon: '#b8405f', orange: '#ee7a35', yellow: '#e8bf2c', green: '#52ad4a' }, FONT = 'VT323, monospace', base = new Map();
 function plan(w, h, names) {
   const key = w + 'x' + h + names; if (base.has(key)) return base.get(key);
@@ -18,7 +18,7 @@ export function drawMap(canvas, v, names = false) {
   g.clearRect(0, 0, w, h); g.drawImage(c, 0, 0); const dot = (x, z, r, col, rim = '#0d0a14') => { g.beginPath(); g.arc(X(x), Z(z), r * u, 0, 7); g.fillStyle = col; g.fill(); g.lineWidth = 1.6 * u; g.strokeStyle = rim; g.stroke(); };
   if (v.all) for (const p of PADS) dot(p.x, p.z, 7, '#3dff8f');
   for (const i of v.items) if (!i.got) { const on = v.show === i; dot(i.x, i.z + 0.62, on ? 7.5 : 5, on ? '#3dff8f' : '#ffe14a'); if (names) { g.font = `${15 * u}px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 4 * u; g.strokeStyle = '#0d0a14'; const t = i.id, x = X(i.x) + 9 * u, z = Z(i.z + 0.67); g.strokeText(t, x, z); g.fillStyle = '#ffe14a'; g.fillText(t, x, z); } }
-  if (v.him) { const k = plan(w, h, names).k, on = v.him.mode === 'chase'; g.beginPath(); g.arc(X(v.him.x), Z(v.him.z), BULLY.circle * k, 0, 7); g.fillStyle = on ? 'rgba(255,60,60,.24)' : 'rgba(255,60,60,.1)'; g.fill(); g.lineWidth = 1.6 * u; g.strokeStyle = on ? 'rgba(255,90,90,.95)' : 'rgba(255,110,110,.55)'; g.stroke(); }   // his circle: outside it he leaves you alone
+  if (v.him) { const k = plan(w, h, names).k, on = v.him.mode === 'chase'; g.beginPath(); g.arc(X(v.him.x), Z(v.him.z), v.him.ring * k, 0, 7); g.fillStyle = on ? 'rgba(255,60,60,.24)' : 'rgba(255,60,60,.1)'; g.fill(); g.lineWidth = 1.6 * u; g.strokeStyle = on ? 'rgba(255,90,90,.95)' : 'rgba(255,110,110,.55)'; g.stroke(); }   // his circle: outside it he leaves you alone. It draws in while you talk to somebody
   if (v.him) dot(v.him.x, v.him.z, 6.5, '#ff4d4d', '#fff');
   g.save(); g.translate(X(v.x), Z(v.z)); g.rotate(-v.yaw); g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 19 * u, -2.12, -1.02); g.closePath(); g.fillStyle = 'rgba(255,255,255,.55)'; g.fill(); g.beginPath(); g.arc(0, 0, 5.5 * u, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.8 * u; g.strokeStyle = '#0d0a14'; g.stroke();   // you, and what you can see from there
   g.restore();

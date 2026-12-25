@@ -21,6 +21,8 @@ export class Sound {
   door() { if (this.c) { const t = this.c.currentTime; this.note(1318, t, 0.7, 'sine', 0.13); this.note(1047, t + 0.28, 0.9, 'sine', 0.13); } }
   /** food close by: two soft notes up; one low note when it is on the other side of the shelf */
   close(same) { if (this.c) { const t = this.c.currentTime; if (same) { this.note(784, t, 0.3, 'triangle', 0.09); this.note(1175, t + 0.11, 0.45, 'triangle', 0.09); } else this.note(440, t, 0.4, 'triangle', 0.08); } }
+  /** the controls under your thumb: 1 a direction, 2 flat out, 3 a turn */
+  key(k) { if (this.c) { const t = this.c.currentTime; this.hit(t, k === 2 ? 0.05 : 0.028, [0, 1500, 620, 950][k], [0, 0.1, 0.42, 0.2][k]); if (k === 2) this.note(92, t, 0.07, 'sine', 0.3); } }
   tick() { if (this.c) this.note(1900, this.c.currentTime, 0.02, 'square', 0.012); }
   win() { if (this.c) { const t = this.c.currentTime; this.hit(t, 0.08, 3000, 0.2, 0, 'highpass'); [0, 4, 7, 12, 16, 19].forEach((k, i) => this.note(392 * Math.pow(2, k / 12), t + 0.1 + i * 0.1, 0.7, 'triangle', 0.17)); } }
   lose() { if (this.c) { const t = this.c.currentTime; this.hit(t, 0.35, 240, 0.7); [0, -1, -3, -8].forEach((k, i) => this.note(196 * Math.pow(2, k / 12), t + 0.1 + i * 0.22, 0.5, 'sawtooth', 0.07)); } }

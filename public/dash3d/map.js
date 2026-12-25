@@ -160,18 +160,21 @@ export function findPath(ax, az, bx, bz) {
 }
 // ---- the bully ----
 // circle: he only comes after you inside it (he sees you, or hears you run). lose: get this far away and he gives up. Outside, he walks the store.
-export const BULLY = { wait: 7, hunt: 2.2, chase: 2.8, perItem: 0.12, cap: 3.6, circle: 8, lose: 11, hearWalk: 2.8, lunge: 4.7, lungeAt: 2.5, tell: 0.5, lungeT: 0.55, rest: 2.6, catch: 0.78 };
+// circle: how near he has to be to notice you (the ring on the map); talk: the same while you stand talking to somebody, just two people shopping;
+// lose: how far away he gives up. 8 / 8 / 11 until Dec 25 2026, and every third walk was aimed at you: "I can't stop and interact with people"
+export const BULLY = { wait: 7, hunt: 2.2, chase: 2.8, perItem: 0.12, cap: 3.6, circle: 4.5, talk: 2.2, lose: 7, hearWalk: 2.8, lunge: 4.7, lungeAt: 2.5, tell: 0.5, lungeT: 0.55, rest: 2.6, catch: 0.78 };
 export const YOU = { walk: 2.3, run: 4.25, r: 0.3 };
 export class Bully {
   constructor(rand = Math.random) { this.rand = rand; this.reset(); }
-  reset() { Object.assign(this, { x: BULLY_SPAWN.x, z: BULLY_SPAWN.z, yaw: Math.PI, v: 0, stun: 0, mode: 'wait', t: 0, path: [], replan: 0, last: null, lung: 0, tellT: 0, cool: 0, sees: false, leg: 0, quit: false }); }
-  /** one step. you: { x, z, speed }, items: how many you have. scale: slower in a headset. Returns 'caught' or null */
+  reset() { Object.assign(this, { x: BULLY_SPAWN.x, z: BULLY_SPAWN.z, yaw: Math.PI, v: 0, stun: 0, mode: 'wait', t: 0, path: [], replan: 0, last: null, lung: 0, tellT: 0, cool: 0, sees: false, quit: false, ring: BULLY.circle }); }
+  /** one step. you: { x, z, speed, talking }, items: how many you have. scale: slower in a headset. Returns 'caught' or null */
   step(dt, you, items, scale = 1) {
     const B = BULLY, dx = you.x - this.x, dz = you.z - this.z, d = Math.hypot(dx, dz); this.t += dt; this.cool -= dt; this.replan -= dt;
     if (this.mode === 'wait') { if (this.t < B.wait) return null; this.mode = 'hunt'; this.last = null; this.entered = true; }
     if (this.stun > 0) { this.stun -= dt; this.v *= Math.exp(-dt * 10); this.yaw += (((Math.atan2(dx, dz) - this.yaw + Math.PI) % 6.2832 + 6.2832) % 6.2832 - Math.PI) * Math.min(1, dt * 3); this.lung = this.tellT = 0; return null; }   // told to stand still
-    this.sees = d < (this.mode === 'chase' ? B.lose : B.circle) && clearLine(this.x, this.z, you.x, you.z);
-    const hears = d < (you.speed > 3 * scale ? B.circle : you.speed > 0.4 ? B.hearWalk : 0);
+    this.ring += ((you.talking && this.mode !== 'chase' ? B.talk : B.circle) - this.ring) * Math.min(1, dt * 6);
+    this.sees = d < (this.mode === 'chase' ? B.lose : this.ring) && clearLine(this.x, this.z, you.x, you.z);
+    const hears = d < (you.speed > 3 * scale ? this.ring : you.speed > 0.4 ? B.hearWalk : 0);
     if (this.sees || hears) { this.last = { x: you.x, z: you.z }; if (this.mode !== 'chase') { this.mode = 'chase'; this.replan = 0; this.spotted = true; } this.lost = 0; } else if (this.mode === 'chase') { this.lost = (this.lost || 0) + dt; }
     if (this.mode === 'chase' && d > B.lose) { this.mode = 'hunt'; this.path = []; this.replan = 0; this.last = null; this.quit = true; }
     let sp = (this.mode === 'chase' ? Math.min(B.cap, B.chase + B.perItem * items) : B.hunt) * scale;
@@ -181,8 +184,8 @@ export class Bully {
       if (this.mode === 'chase' && this.last) {
         if (!this.sees && Math.hypot(this.last.x - this.x, this.last.z - this.z) < 0.7 && this.lost > 0.6) { this.mode = 'hunt'; this.path = []; this.quit = true; } else this.path = findPath(this.x, this.z, this.last.x, this.last.z);
       }
-      if (this.mode === 'hunt' && !this.path.length) {   // walks the store; every third leg goes by your part of it
-        for (let k = 0; k < 12; k++) { const by = this.leg % 3 === 2, a = this.rand() * 6.283, r = 3 + this.rand() * 6, x = by ? you.x + Math.cos(a) * r : 1 + this.rand() * (W - 2), z = by ? you.z + Math.sin(a) * r : 1.8 + this.rand() * (D - 4); if (free(x, z)) { this.leg++; this.path = findPath(this.x, this.z, x, z); break; } }
+      if (this.mode === 'hunt' && !this.path.length) {   // walks the store. He does not know where you are: what is outside his circle is news to him
+        for (let k = 0; k < 40; k++) { const x = 1 + this.rand() * (W - 2), z = 1.8 + this.rand() * (D - 4); if (free(x, z) && Math.hypot(x - this.x, z - this.z) > 7) { this.path = findPath(this.x, this.z, x, z); break; } }
       }
     }
     let left = sp * dt, ox = this.x, oz = this.z;
