@@ -5,7 +5,9 @@
 export const W = 31, D = 29.5, H = 3.0;          // the room
 export const DOOR = { x: 16, z: D };
 export const SPAWN = { x: 16, z: 26.2 };
-export const BULLY_SPAWN = { x: 16, z: 29.0 };   // he chased you here (the drive), so he comes in through the front doors after you, as in the first game
+export const BULLY_SPAWN = { x: 16, z: 30.2 };   // outside. He chased you here (the drive), so he comes in through the front doors after you, as in the first game. Until then he is
+                                                 // nowhere to be seen (owner: "he was just standing behind me... like an animatronic"); INSIDE is where he starts to look for you
+export const INSIDE = 28.2;
 export const EYE = 1.62;
 export const L0 = 2.4, L1 = 14.8, R0 = 17.2, R1 = 29.0;
 // faces: which sides carry stock. style: which shelf system. header: the band along the top
@@ -162,19 +164,24 @@ export function findPath(ax, az, bx, bz) {
 // circle: he only comes after you inside it (he sees you, or hears you run). lose: get this far away and he gives up. Outside, he walks the store.
 // circle: how near he has to be to notice you (the ring on the map); talk: the same while you stand talking to somebody, just two people shopping;
 // lose: how far away he gives up. 8 / 8 / 11 until Dec 25 2026, and every third walk was aimed at you: "I can't stop and interact with people"
-export const BULLY = { wait: 7, hunt: 2.2, chase: 2.8, perItem: 0.12, cap: 3.6, circle: 4.5, talk: 2.2, lose: 7, hearWalk: 2.8, lunge: 4.7, lungeAt: 2.5, tell: 0.5, lungeT: 0.55, rest: 2.6, catch: 0.78 };
+export const BULLY = { wait: 7, hunt: 2.2, chase: 2.8, perItem: 0.12, cap: 3.6, circle: 4.5, talk: 2.2, lose: 7, hearWalk: 2.8, door: 1.9, dazed: 1, lunge: 4.7, lungeAt: 2.5, tell: 0.5, lungeT: 0.55, rest: 2.6, catch: 0.78 };
 export const YOU = { walk: 2.3, run: 4.25, r: 0.3 };
 export class Bully {
   constructor(rand = Math.random) { this.rand = rand; this.reset(); }
-  reset() { Object.assign(this, { x: BULLY_SPAWN.x, z: BULLY_SPAWN.z, yaw: Math.PI, v: 0, stun: 0, mode: 'wait', t: 0, path: [], replan: 0, last: null, lung: 0, tellT: 0, cool: 0, sees: false, quit: false, ring: BULLY.circle }); }
+  reset() { Object.assign(this, { x: BULLY_SPAWN.x, z: BULLY_SPAWN.z, yaw: Math.PI, v: 0, stun: 0, mode: 'wait', t: 0, path: [], replan: 0, last: null, lung: 0, tellT: 0, cool: 0, sees: false, quit: false, ring: BULLY.circle, hurt: null, blank: 0 }); }
+  /** something you did to him: 'blind', 'down' (flat on his back) or 'push'. He can't see or catch you for sec seconds, and then has to find you again */
+  hit(kind, sec) { this.hurt = kind; this.stun = sec; this.lung = this.tellT = 0; this.path = []; this.v = 0; }
+  /** called to somewhere: he goes there and notices only what he walks into */
+  page(x, z, sec) { if (this.mode === 'wait' || this.mode === 'enter') return; this.mode = 'hunt'; this.last = null; this.blank = sec; this.stun = 0; this.hurt = null; this.path = findPath(this.x, this.z, x, z); }
   /** one step. you: { x, z, speed, talking }, items: how many you have. scale: slower in a headset. Returns 'caught' or null */
   step(dt, you, items, scale = 1) {
     const B = BULLY, dx = you.x - this.x, dz = you.z - this.z, d = Math.hypot(dx, dz); this.t += dt; this.cool -= dt; this.replan -= dt;
-    if (this.mode === 'wait') { if (this.t < B.wait) return null; this.mode = 'hunt'; this.last = null; this.entered = true; }
-    if (this.stun > 0) { this.stun -= dt; this.v *= Math.exp(-dt * 10); this.yaw += (((Math.atan2(dx, dz) - this.yaw + Math.PI) % 6.2832 + 6.2832) % 6.2832 - Math.PI) * Math.min(1, dt * 3); this.lung = this.tellT = 0; return null; }   // told to stand still
-    this.ring += ((you.talking && this.mode !== 'chase' ? B.talk : B.circle) - this.ring) * Math.min(1, dt * 6);
+    if (this.mode === 'wait') { if (this.t < B.wait || (d < 8 && this.t < B.wait + 9)) return null; this.mode = 'enter'; this.last = null; this.entered = true; }   // (not in your face: if you hang about by the doors he gives you a little longer)
+    if (this.mode === 'enter') { this.z -= B.door * scale * dt; this.v = B.door * scale; this.yaw = Math.PI; if (this.z > INSIDE) return null; this.mode = 'hunt'; this.path = []; this.replan = 0; }   // through the doors
+    if (this.stun > 0) { this.stun -= dt; this.v *= Math.exp(-dt * 10); if (this.hurt) { this.ring += (0.4 - this.ring) * Math.min(1, dt * 6); if (this.stun <= 0) { this.hurt = null; this.mode = 'hunt'; this.last = null; this.path = []; this.replan = 0; this.sees = false; this.blank = Math.max(this.blank, 1.6); } return null; } this.yaw += (((Math.atan2(dx, dz) - this.yaw + Math.PI) % 6.2832 + 6.2832) % 6.2832 - Math.PI) * Math.min(1, dt * 3); this.lung = this.tellT = 0; return null; }   // told to stand still
+    if (this.blank > 0) this.blank -= dt; this.ring += ((this.blank > 0 ? B.dazed : you.talking && this.mode !== 'chase' ? B.talk : B.circle) - this.ring) * Math.min(1, dt * 6);
     this.sees = d < (this.mode === 'chase' ? B.lose : this.ring) && clearLine(this.x, this.z, you.x, you.z);
-    const hears = d < (you.speed > 3 * scale ? this.ring : you.speed > 0.4 ? B.hearWalk : 0);
+    const hears = d < Math.min(this.ring, you.speed > 3 * scale ? B.circle : you.speed > 0.4 ? B.hearWalk : 0);
     if (this.sees || hears) { this.last = { x: you.x, z: you.z }; if (this.mode !== 'chase') { this.mode = 'chase'; this.replan = 0; this.spotted = true; } this.lost = 0; } else if (this.mode === 'chase') { this.lost = (this.lost || 0) + dt; }
     if (this.mode === 'chase' && d > B.lose) { this.mode = 'hunt'; this.path = []; this.replan = 0; this.last = null; this.quit = true; }
     let sp = (this.mode === 'chase' ? Math.min(B.cap, B.chase + B.perItem * items) : B.hunt) * scale;
