@@ -21,6 +21,15 @@ export class Sound {
   door() { if (this.c) { const t = this.c.currentTime; this.note(1318, t, 0.7, 'sine', 0.13); this.note(1047, t + 0.28, 0.9, 'sine', 0.13); } }
   /** food close by: two soft notes up; one low note when it is on the other side of the shelf */
   close(same) { if (this.c) { const t = this.c.currentTime; if (same) { this.note(784, t, 0.3, 'triangle', 0.09); this.note(1175, t + 0.11, 0.45, 'triangle', 0.09); } else this.note(440, t, 0.4, 'triangle', 0.08); } }
+  /** fighting back */
+  beam() { if (this.c) { const t = this.c.currentTime; this.hit(t, 0.03, 2600, 0.2, 0, 'highpass'); this.note(660, t, 0.9, 'sine', 0.07); this.note(990, t + 0.05, 0.8, 'sine', 0.05); } }
+  ow() { if (this.c) { const t = this.c.currentTime, o = this.c.createOscillator(), q = this.c.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(210, t); o.frequency.exponentialRampToValueAtTime(96, t + 0.55); q.gain.setValueAtTime(0.16, t); q.gain.exponentialRampToValueAtTime(0.001, t + 0.6); const f = this.c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700; o.connect(f); f.connect(q); q.connect(this.m); o.start(t); o.stop(t + 0.65); } }
+  whoosh() { if (this.c) this.hit(this.c.currentTime, 0.28, 900, 0.2, 0, 'bandpass'); }
+  splash() { if (this.c) { const t = this.c.currentTime; this.hit(t, 0.22, 1800, 0.35); this.hit(t + 0.05, 0.3, 700, 0.25); } }
+  bonk() { if (this.c) { const t = this.c.currentTime; this.hit(t, 0.12, 420, 0.8); this.note(120, t, 0.18, 'sine', 0.5); this.hit(t + 0.34, 0.3, 150, 0.9); } }
+  ready() { if (this.c) { const t = this.c.currentTime; this.note(880, t, 0.12, 'triangle', 0.1); this.note(1320, t + 0.09, 0.22, 'triangle', 0.1); } }
+  gift() { if (this.c) { const t = this.c.currentTime; [0, 5, 9, 12].forEach((k, i) => this.note(440 * Math.pow(2, k / 12), t + i * 0.07, 0.3, 'triangle', 0.14)); } }
+  secret() { if (this.c) { const t = this.c.currentTime; [0, 7, 12, 16].forEach((k, i) => this.note(587 * Math.pow(2, k / 12), t + i * 0.09, 0.5, 'sine', 0.13)); } }
   /** the controls under your thumb: 1 a direction, 2 flat out, 3 a turn */
   key(k) { if (this.c) { const t = this.c.currentTime; this.hit(t, k === 2 ? 0.05 : 0.028, [0, 1500, 620, 950][k], [0, 0.1, 0.42, 0.2][k]); if (k === 2) this.note(92, t, 0.07, 'sine', 0.3); } }
   tick() { if (this.c) this.note(1900, this.c.currentTime, 0.02, 'square', 0.012); }

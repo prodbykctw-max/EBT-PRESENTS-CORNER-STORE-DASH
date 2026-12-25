@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 // (people.js draws with three.js at the bottom; its talk and movement at the top are plain code, so node loads only that half)
 const src = readFileSync(new URL('../public/dash3d/people.js', import.meta.url), 'utf8').split('// ---- drawing ----')[0].replace("'./map.js'", `'${new URL('../public/dash3d/map.js', import.meta.url).href}'`);
 const P = await import('data:text/javascript,' + encodeURIComponent(src));
+const F = await import('../public/dash3d/fight.js');
 const rng = (s) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 
 test('every item, register and spawn can be reached on foot', () => {
@@ -14,7 +15,7 @@ test('every item, register and spawn can be reached on foot', () => {
     assert.ok(Math.hypot(e[0] - it.x, e[1] - it.z) < 1.5, `${it.id} ends ${e} from ${it.x},${it.z}`);
   }
   for (const p of M.PADS) { assert.ok(M.free(p.x, p.z)); assert.ok(M.findPath(M.SPAWN.x, M.SPAWN.z, p.x, p.z).length); }
-  assert.ok(M.findPath(M.SPAWN.x, M.SPAWN.z, M.BULLY_SPAWN.x, M.BULLY_SPAWN.z).length);
+  assert.ok(M.findPath(M.SPAWN.x, M.SPAWN.z, M.BULLY_SPAWN.x, M.INSIDE).length);
 });
 test('the whole floor is one piece: nowhere to get stuck', () => {
   let n = 0; for (let x = 0.75; x < M.W; x += 1) for (let z = 0.75; z < M.D; z += 1) if (M.free(x, z)) { n++; assert.ok(M.findPath(M.SPAWN.x, M.SPAWN.z, x, z).length, `${x},${z}`); } assert.ok(n > 200);
@@ -55,10 +56,17 @@ test('everyone in the store stands on open floor, keeps moving, and leaves you r
   const you = { x: f.list[4].x, z: f.list[4].z - 0.3 }; f.push(you, M.YOU.r); assert.ok(Math.hypot(you.x - f.list[4].x, you.z - f.list[4].z) > 0.5);
 });
 test('every conversation can be finished, and paying is always possible', () => {
-  const items = M.placeItems(rng(2)), g = (left, all, shout = true) => ({ left, near: (i) => i.x, shout, all });
-  for (const c of P.CAST) for (const [left, all] of [[items, false], [[items[0]], false], [[], true]]) for (const shout of [true, false]) { const walk = (step, depth) => { assert.ok(depth < 6); const t = P.talk(c, g(left, all, shout), step); assert.ok(t.say && t.say.length < 74, t.say); assert.ok(!/undefined/.test(t.say)); for (const o of t.opts || []) walk(o.go, depth + 1); return t; }; const t = walk('hi', 0); if (c.job && all) assert.ok(t.opts.some((o) => o.go === 'pay')); }
+  const items = M.placeItems(rng(2)), g = (left, all, o) => ({ left, near: (i) => i.x, shout: true, all, rand: rng(4), ...o });
+  for (const c0 of P.CAST) for (const [left, all] of [[items, false], [[items[0]], false], [[], true]]) for (const o of [{}, { shout: false }, { two: true }, { chased: true, two: true }]) for (const st of [{}, { gave: true }, { sour: 5 }]) for (const asked of [0, 1, 2]) { const c = { ...c0, ...st, asked }; const walk = (step, depth) => { assert.ok(depth < 6); const t = P.talk(c, g(left, all, o), step); assert.ok(t.say && t.say.length < 74, t.say); assert.ok(!/undefined|NaN/.test(t.say)); if (o.two) assert.ok((t.opts || []).length <= 2, 'a headset has two buttons'); for (const q of t.opts || []) { assert.ok(q.t && q.t.length < 32, q.t); walk(q.go, depth + 1); } return t; }; const t = walk('hi', 0); if (c.job && all) assert.ok(t.opts.some((q) => q.go === 'pay')); if (c.job && o.chased && !all) assert.equal(t.opts[0].go, 'help'); }
 });
-
+test('everybody has something for you: ask, answer right in time, and it is yours, once', () => {
+  const g = { left: M.placeItems(rng(2)), near: (i) => i.x, shout: true, all: false, rand: rng(9) }, gifts = new Set();
+  for (const c of P.CAST) { const hi = P.talk(c, g); assert.ok(hi.opts.some((o) => o.go === 'quiz'), c.id); for (let n = 0; n < c.quiz.length; n++) { const q = P.talk({ ...c, asked: n }, g, 'quiz'); assert.ok(q.clock >= 5); assert.equal(q.opts.length, 3); assert.equal(q.opts.filter((o) => o.go === 'right').length, 1); assert.equal(q.opts.find((o) => o.go === 'right').t, c.quiz[n][1]); assert.equal(new Set(q.opts.map((o) => o.t)).size, 3); }
+    const r = P.talk(c, g, 'right'); assert.equal(r.act, 'gift'); assert.ok(F.GIFTS[r.gift], r.gift); gifts.add(r.gift); assert.ok(!P.talk({ ...c, gave: true }, g).opts.some((o) => o.go === 'quiz'), 'only once'); assert.ok(!P.talk({ ...c, sour: 3 }, g).opts.some((o) => o.go === 'quiz'), 'not right after a wrong answer'); assert.equal(P.talk(c, g, 'slow').act, 'miss'); }
+  assert.equal(gifts.size, 8, 'eight people, eight things');
+  // the answers are true of the store
+  const f = (id) => M.FIXTURES.find((q) => q.id === id), right = (id, n) => P.CAST.find((c) => c.id === id).quiz[n][1]; assert.equal(f('snack').name, right('unc', 0)); assert.equal(f('snack').header.toUpperCase(), right('unc', 1)); assert.equal(f('juice').header.toUpperCase(), right('nia', 1)); assert.equal(M.ITEMS.length, 7); assert.equal(M.ITEMS.reduce((a, b) => (b.pts > a.pts ? b : a)).id, right('cole', 1)); assert.ok(M.PROPS.wet.z > f('bread').z1 && M.PROPS.wet.z < f('juice').z0); const m = P.CAST.find((c) => c.id === 'marcus').walk[0]; assert.ok(m[1] > f('meat').z1 && m[1] < f('house').z0);
+});
 test('his circle: outside it he leaves you alone, inside it he comes, and far enough away he quits', () => {
   const B = M.BULLY, step = (b, you, n = 1) => { for (let i = 0; i < n; i++) b.step(1 / 60, you, 0); };
   const mk = (x, z) => { const b = new M.Bully(rng(3)); b.mode = 'hunt'; b.t = 99; b.x = x; b.z = z; return b; };
@@ -168,4 +176,27 @@ test('he does not know where you are: outside his circle he walks the store, and
   const mk = (z) => { const b = new M.Bully(rng(3)); b.mode = 'hunt'; b.t = 99; b.x = 16; b.z = z; return b; }, near = (gap, talking, n = 40) => { const b = mk(14); for (let i = 0; i < n; i++) { b.x = 16; b.z = 14; b.step(1 / 60, { x: 16, z: 14 + gap, speed: 0, talking }, 0); } return b; };
   assert.equal(near(3.2, false).mode, 'chase'); let b = mk(14); b.ring = M.BULLY.talk; for (let i = 0; i < 40; i++) { b.x = 16; b.z = 14; b.step(1 / 60, { x: 16, z: 17.2, speed: 0, talking: true }, 0); } assert.equal(b.mode, 'hunt', 'talking, 3.2 m away'); b.z = 15.4; b.step(1 / 60, { x: 16, z: 17.2, speed: 0, talking: true }, 0); assert.equal(b.mode, 'chase', 'right on top of you');
   b = mk(14); b.mode = 'chase'; b.step(1 / 60, { x: 16, z: 18, speed: 0, talking: true }, 0); assert.equal(b.mode, 'chase', 'talking does not shake him off');
+});
+// ---- fighting back ----
+const you0 = { x: 16, z: 20 }, him0 = (z, x = 16) => ({ x, z });
+test('the light only works on him in front of you, close enough, with nothing in between; it uses up, and charges again', () => {
+  const f = new F.Fight(), aim = (h, open = true) => f.aim(you0, h, 0, -1, open);
+  for (const [h, open, good] of [[him0(16), true, true], [him0(16), false, false], [him0(11), true, false], [him0(23), true, false], [him0(20, 13), true, false], [him0(17, 18), true, true]]) assert.equal(aim(h, open).good, good, JSON.stringify(h));
+  assert.ok(f.use(aim(him0(23))).no); assert.equal(f.charge, 1, 'a miss costs nothing'); assert.ok(f.use(aim(him0(16)), false).no, 'not before he is in the store'); assert.equal(f.use(aim(him0(16))).did, 'blind'); assert.equal(f.charge, 0); assert.ok(f.use(aim(him0(16))).no); assert.ok(!f.armed);
+  let t = 0; while (f.charge < 1 && t < 60) { f.step(1 / 60); t += 1 / 60; } assert.ok(Math.abs(t - F.LIGHT.cool) < 0.1, 'charges in ' + t); assert.ok(f.ready); f.give('battery'); f.use(aim(him0(16))); t = 0; while (f.charge < 1) { f.step(1 / 60); t += 1 / 60; } assert.ok(Math.abs(t - F.LIGHT.fresh) < 0.1);
+});
+test('the beam is one soft swell: never on again within seconds, so never a flash', () => { assert.ok(F.LIGHT.beam >= 1 && F.LIGHT.fresh > 5); const src = readFileSync(new URL('../public/dash3d/main.js', import.meta.url), 'utf8'); assert.match(src, /uFlash\.value \+= \(\(S\.flash \? 1 : 0\) - U\.uFlash\.value\) \* Math\.min\(1, dt \* 8\)/); });
+test('your pocket comes first, newest first, and each thing does what it says', () => {
+  const f = new F.Fight(), near = f.aim(you0, him0(17), 0, -1), away = f.aim(you0, him0(25), 0, -1); f.give('sauce'); f.give('soap'); assert.equal(f.label, 'DISH SOAP'); assert.equal(f.use(away).did, 'soap'); assert.equal(f.label, 'HOT SAUCE'); assert.ok(f.use(away).no); assert.equal(f.use(near).did, 'sauce'); assert.equal(f.label, 'BLIND HIM');
+  f.give('prayer'); f.use(away); assert.equal(f.safe, F.GIFTS.prayer.sec); f.give('drink'); f.use(away); assert.ok(f.fast > 0); for (let i = 0; i < 60 * 9; i++) f.step(1 / 60); assert.equal(f.safe + f.fast, 0); f.puddles.push({ x: 10, z: 10, t: 5 }); assert.ok(!f.slip({ x: 12, z: 10 })); assert.ok(f.slip({ x: 10.4, z: 10.2 })); assert.ok(!f.slip({ x: 10.4, z: 10.2 }), 'one slip a pool');
+  f.reset(); f.charge = 0.2; f.grip = 1; f.pocket = ['chicken']; const r = f.use(f.aim(you0, him0(20.6), 0, -1)); assert.ok(r.did === 'chicken' && r.held && f.grip === 0, 'when he has you, anything you hold works');
+});
+test('what you did to him holds him, then he has to find you again; and nobody is standing at the doors before he comes in', () => {
+  const b = new M.Bully(rng(3)), far = { x: 5, z: 6, speed: 0 }; let t = 0; while (b.mode === 'wait') { assert.ok(b.z > M.D, 'he waits outside'); b.step(1 / 60, far, 0); t += 1 / 60; assert.ok(t < 20); } assert.ok(t >= M.BULLY.wait - 0.1); while (b.mode === 'enter') { assert.equal(b.step(1 / 60, { x: 16, z: 22, speed: 0 }, 0), null); } assert.ok(b.z <= M.INSIDE + 0.01 && M.free(b.x, b.z));
+  const c = new M.Bully(rng(3)), by = { x: 16, z: 26, speed: 0 }; t = 0; while (c.mode === 'wait') { c.step(1 / 60, by, 0); t += 1 / 60; } assert.ok(t > M.BULLY.wait + 8, 'a little longer if you hang about by the doors');
+  b.mode = 'chase'; b.last = { x: 16, z: 20 }; b.x = 16; b.z = 18; const you = { x: 16, z: 20.5, speed: 0 }; b.hit('blind', 4); for (let i = 0; i < 60 * 3.9; i++) { assert.equal(b.step(1 / 60, you, 3), null); assert.ok(Math.hypot(b.x - 16, b.z - 18) < 0.01, 'he stays put'); } for (let i = 0; i < 10; i++) b.step(1 / 60, you, 3); assert.equal(b.mode, 'hunt', 'and he has lost you'); assert.ok(!b.hurt && b.blank > 1);
+  b.mode = 'chase'; b.page(1.2, 2.3, 14); const d0 = Math.hypot(b.x - 1.2, b.z - 2.3); for (let i = 0; i < 60 * 5; i++) b.step(1 / 60, { x: b.x + 2.5, z: b.z, speed: 0 }, 0); assert.equal(b.mode, 'hunt'); assert.ok(Math.hypot(b.x - 1.2, b.z - 2.3) < d0 - 5, 'on his way');
+});
+test('secrets are kept, once each', () => {
+  const m = {}, box = { getItem: (k) => m[k] ?? null, setItem: (k, v) => { m[k] = v; } }, s = new F.Secrets(box); assert.equal(s.unlock('beams')[1], 'HIGH BEAMS'); assert.equal(s.unlock('beams'), null); assert.equal(s.unlock('nope'), null); assert.equal(new F.Secrets(box).count, `1 OF ${F.SECRETS.length}`); assert.equal(new Set(F.SECRETS.map((q) => q[0])).size, 12); assert.equal(new F.Secrets({ getItem: () => '{bad' }).have.size, 0); const src = readFileSync(new URL('../public/dash3d/main.js', import.meta.url), 'utf8'); for (const [id] of F.SECRETS) assert.ok(src.includes(`unlock('${id}')`), id + ' can never be earned');
 });

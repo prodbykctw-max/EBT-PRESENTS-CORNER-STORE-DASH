@@ -3,40 +3,57 @@
 import { REGISTERS, FIXTURES, collide } from './map.js';
 const side = (it) => { const f = FIXTURES.find((q) => q.id === it.fix); return `${f.name}, ${f.x0 < 16 ? 'LEFT' : 'RIGHT'} SIDE${f.z0 < 1 ? ', BACK WALL' : ''}`; };
 export const NPC_R = 0.24;
-// seed: which idle a person has, where in it they start, the pitch of their voice
+// seed: which idle a person has, where in it they start, the pitch of their voice.
+// Everybody has a reason to be talked to (owner, Dec 25 2026): help: what you offer, quiz: what they ask, right answer first (you can always see it in the
+// store, on your list or on them), gift: what you get for it (GIFTS in fight.js), give: what they say with it, after: what they say from then on
 export const CAST = [
-  { id: 'dee', name: 'MS. DEE', job: 'cashier', reg: 0, seed: 12, hi: 'HEY BABY. HE BOTHERING YOU AGAIN?' },
-  { id: 'trey', name: 'TREY', job: 'cashier', reg: 1, seed: 5, hi: 'WHAT\'S GOOD. YOU FIND EVERYTHING?' },
-  { id: 'cole', name: 'MRS. COLE', job: 'cashier', reg: 2, seed: 20, hi: 'TAKE YOUR TIME, SUGAR. BUT NOT TOO MUCH.' },
-  { id: 'unc', name: 'UNC', seed: 9, walk: [[5.2, 14.2], [9.4, 14.2]], hi: 'THEY MOVED THE CHIPS AGAIN. EVERY WEEK WITH THIS.' },
-  { id: 'nia', name: 'NIA', seed: 30, walk: [[12.6, 6.62], [9.3, 6.62]], hi: 'JUST GOT OFF WORK. WAS THAT YOU RACING OUT THERE?' },
-  { id: 'marcus', name: 'MARCUS', seed: 3, walk: [[19.5, 18.02], [25.4, 18.02]], hi: 'I\'M JUST HERE FOR THE CHICKEN, MAN.' },
-  { id: 'joy', name: 'MS. JOY', seed: 18, walk: [[6.4, 2.82], [11.6, 2.82]], hi: 'NO RUNNING IN THE DAIRY AISLE, NOW.' },
-  { id: 'sam', name: 'SAM', seed: 27, walk: [[12.0, 25.0], [7.2, 25.0]], hi: 'I CAME FOR ONE THING. I HAVE FOUR.' },
+  { id: 'dee', name: 'MS. DEE', job: 'cashier', reg: 0, seed: 12, hi: 'HEY BABY. HE BOTHERING YOU AGAIN?', help: 'GOT ANY BATTERIES?', gift: 'battery', give: 'THAT\'S RIGHT. FRESH ONES, ON THE HOUSE. LIGHT HIM UP.', after: 'KEEP THAT LIGHT ON HIM, BABY.',
+    quiz: [['DEPENDS. WHAT\'S MY NAME, BABY?', 'MS. DEE', 'TREY', 'UH... MA\'AM?'], ['WHAT CARD WE TAKE UP HERE?', 'E.B.T', 'LIBRARY CARD', 'UNO CARD']] },
+  { id: 'trey', name: 'TREY', job: 'cashier', reg: 1, seed: 5, hi: 'WHAT\'S GOOD. YOU FIND EVERYTHING?', help: 'CAN YOU GET ON THE SPEAKER?', gift: 'page', give: 'SAY LESS. "BIG MAN, YOUR LIGHTS ARE ON. BACK CORNER."', after: 'I GOT ONE ANNOUNCEMENT IN ME, BRO.',
+    quiz: [['FOR WHAT? WHERE\'S THE WET FLOOR SIGN AT?', 'BY THE BREAD', 'BY THE MEAT', 'BY THE DOORS'], ['QUICK. WHAT AISLE AM I PAGING HIM FROM?', 'THE REGISTERS', 'FROZEN FOODS', 'THE ROOF']] },
+  { id: 'cole', name: 'MRS. COLE', job: 'cashier', reg: 2, seed: 20, hi: 'TAKE YOUR TIME, SUGAR. BUT NOT TOO MUCH.', help: 'YOU GOT A COUPON?', gift: 'coupon', give: 'SMART. HERE, SUGAR. THREE HUNDRED POINTS OFF THE TOP.', after: 'ONE COUPON PER CUSTOMER, SUGAR.',
+    quiz: [['HOW MANY THINGS ON YOUR LIST, SUGAR?', 'SEVEN', 'FIVE', 'TEN'], ['WHICH ONE ON YOUR LIST IS WORTH DOUBLE?', 'RICE & BEANS', 'MILK', 'APPLE']] },
+  { id: 'unc', name: 'UNC', seed: 9, walk: [[5.2, 14.2], [9.4, 14.2]], hi: 'THEY MOVED THE CHIPS AGAIN. EVERY WEEK WITH THIS.', help: 'I GOT YOU, UNC', gift: 'sauce', give: 'MY GUY. TAKE MY HOT SAUCE. AIM FOR THE EYES.', after: 'IN THE EYES, NOW. DON\'T WASTE IT.',
+    quiz: [['SO WHAT AISLE THEY IN NOW?', 'SNACKS', 'FROZEN FOODS', 'HOUSEHOLD'], ['WHAT COLOR\'S THE SNACK SIGN?', 'ORANGE', 'GREEN', 'BLUE']] },
+  { id: 'nia', name: 'NIA', seed: 30, walk: [[12.6, 6.62], [9.3, 6.62]], hi: 'JUST GOT OFF WORK. WAS THAT YOU RACING OUT THERE?', help: 'YEAH, THAT WAS ME', gift: 'drink', give: 'HA! TAKE MY ENERGY DRINK. NOW RUN.', after: 'DRINK IT WHEN HE\'S ON YOU. TRUST ME.',
+    quiz: [['SO WHO GOT HERE FIRST, YOU OR HIM?', 'ME. OBVIOUSLY', 'HIM', 'WHAT RACE?'], ['I\'M TIRED. WHAT COLOR\'S THE JUICE SIGN?', 'YELLOW', 'BLUE', 'GREEN']] },
+  { id: 'marcus', name: 'MARCUS', seed: 3, walk: [[19.5, 18.02], [25.4, 18.02]], hi: 'I\'M JUST HERE FOR THE CHICKEN, MAN.', help: 'LET ME GET SOME CHICKEN', gift: 'chicken', give: 'RESPECT. TAKE THE FROZEN ONE. IT\'S HEAVY. THROW IT.', after: 'YOU THROW THAT CHICKEN YET?',
+    quiz: [['WHAT GOES WITH CHICKEN? QUICK.', 'RICE & BEANS', 'DISH SOAP', 'A RECEIPT'], ['WHAT AISLE WE STANDING IN?', 'MEAT', 'DAIRY', 'BREAD']] },
+  { id: 'joy', name: 'MS. JOY', seed: 18, walk: [[6.4, 2.82], [11.6, 2.82]], hi: 'NO RUNNING IN THE DAIRY AISLE, NOW.', help: 'SORRY, MS. JOY', gift: 'prayer', give: 'GOOD. I\'M PRAYING OVER YOU. HE CAN\'T TOUCH YOU.', after: 'YOU ARE COVERED, BABY.',
+    quiz: [['WHAT DO WE SAY WHEN SOMEBODY HELPS US?', 'THANK YOU, MA\'AM', 'WHATEVER', 'RUN IT'], ['WERE YOU RUNNING IN MY AISLE?', 'YES MA\'AM. SORRY', 'NO', 'PROVE IT']] },
+  { id: 'sam', name: 'SAM', seed: 27, walk: [[12.0, 25.0], [7.2, 25.0]], hi: 'I CAME FOR ONE THING. I HAVE FOUR.', help: 'PUT ONE BACK, SAM', gift: 'soap', give: 'FINE. HERE, DISH SOAP. POUR IT OUT BEHIND YOU.', after: 'SOAP GOES BEHIND YOU. HE GOES DOWN.',
+    quiz: [['HOW ARE WE EVEN PAYING IN HERE?', 'E.B.T', 'CASH', 'A HUG'], ['HOW MANY THINGS DID I SAY I HAVE?', 'FOUR', 'ONE', 'NINE']] },
 ];
-const BYE = ['STAY SAFE OUT HERE.', 'TELL YOUR MAMA I SAID HEY.', 'WATCH THE WET FLOOR.', 'GO, GO, GO.', 'YOU GOT THIS.'];
-/** what a person says when you walk up, and what you can answer. g: { left: items still to get, near(it) distance, shout: still unused, all } */
+const BYE = ['STAY SAFE OUT HERE.', 'TELL YOUR MAMA I SAID HEY.', 'WATCH THE WET FLOOR.', 'GO, GO, GO.', 'YOU GOT THIS.'], NOPE = ['NAH. THINK ABOUT IT AND COME BACK.', 'UH UH. TRY ME AGAIN IN A MINUTE.', 'WRONG. AND HE\'S COMING.'];
+export const QUIZ_T = 7, SOUR = 10;   // seconds to answer once the question is out; seconds before somebody will ask you again after a wrong one
+const mix = (a, r) => { for (let i = a.length - 1; i > 0; i--) { const k = Math.floor(r() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } return a; };
+/** what a person says when you walk up, and what you can answer. g: { left: items still to get, near(it) distance, shout: still unused, all, chased, two: room for two
+ *  answers only (a headset's A and B), rand }. c.gave: you have their thing, c.sour: seconds until they ask again, c.asked: which question is next */
 export function talk(c, g, step = 'hi') {
-  const next = [...g.left].sort((a, b) => g.near(a) - g.near(b))[0], ask = next && { t: `WHERE'S THE ${next.id}?`, go: 'where' };
+  const next = [...g.left].sort((a, b) => g.near(a) - g.near(b))[0], ask = next && { t: `WHERE'S THE ${next.id}?`, go: 'where' }, r = g.rand || Math.random, fit = (o) => { o = o.filter(Boolean); return g.two ? o.slice(0, 2) : o; };
+  const need = !c.gave && !(c.sour > 0) && { t: c.help, go: 'quiz' }, hi = c.gave ? c.after : c.hi;
+  if (step === 'quiz') { const q = c.quiz[(c.asked || 0) % c.quiz.length], bad = mix([{ t: q[2], go: 'wrong' }, { t: q[3], go: 'wrong' }], r); return { say: q[0], opts: mix([{ t: q[1], go: 'right' }, ...bad.slice(0, g.two ? 1 : 2)], r), clock: QUIZ_T }; }
+  if (step === 'right') return { say: c.give, act: 'gift', gift: c.gift, wait: 2.4 };
+  if (step === 'wrong') return { say: NOPE[c.seed % NOPE.length], act: 'miss', wait: 1.8 };
+  if (step === 'slow') return { say: 'TOO SLOW. COME BACK WHEN YOU KNOW.', act: 'miss', wait: 1.8 };
+  if (step === 'where') return { say: `${next.id}? ${c.job ? '' : 'I JUST SAW IT. '}${side(next)}.`, act: 'show', it: next, wait: 3 };
   if (c.job === 'cashier') {
     if (step === 'hi' && g.all) return { say: 'THAT EVERYTHING? HOW YOU PAYING?', opts: [{ t: 'E.B.T', go: 'pay' }, { t: 'CASH', go: 'cash' }] };
     if (step === 'cash') return { say: 'DRAWER\'S BROKE. CARD ONLY TODAY, BABY.', opts: [{ t: 'E.B.T THEN', go: 'pay' }] };
     if (step === 'pay') return { say: 'APPROVED. GO ON, I GOT YOU.', act: 'pay' };
     if (step === 'help') return { say: 'HEY! NOT IN MY STORE! YOU STAND RIGHT THERE.', act: 'shout', wait: 2.6 };
-    if (step === 'where') return { say: `${next.id}? ${side(next)}.`, act: 'show', it: next, wait: 3 };
-    return { say: c.hi, opts: [ask, g.shout && { t: 'HE\'S CHASING ME!', go: 'help' }].filter(Boolean) };
+    const shout = g.shout && { t: 'HE\'S CHASING ME!', go: 'help' }; return { say: hi, opts: fit(g.chased ? [shout, need, ask] : [need, ask, shout]) };
   }
-  if (step === 'where') return { say: `${next.id}? I JUST SAW IT. ${side(next)}.`, act: 'show', it: next, wait: 3 };
   if (step === 'bye') return { say: BYE[c.seed % BYE.length], wait: 1.8 };
-  return { say: c.hi, opts: [ask, { t: 'GOTTA RUN!', go: 'bye' }].filter(Boolean) };
+  return { say: hi, opts: fit([need, ask, { t: 'GOTTA RUN!', go: 'bye' }]) };
 }
 /** where everyone stands and how they move: cashiers behind their counter, customers browse a shelf, stroll to the next spot, turn to you when you talk */
 export class Folk {
   constructor() { this.list = CAST.map((c) => ({ ...c })); this.reset(); }
-  reset() { for (const p of this.list) { if (p.job) { const r = REGISTERS[p.reg]; p.x = r.x0 + 0.95; p.z = r.z0 - 0.36; p.home = Math.atan2(-1, 0.75); } else { [p.x, p.z] = p.walk[0]; p.at = 0; p.home = 0; } p.yaw = p.home; p.v = 0; p.ph = p.seed; p.t = 3 + (p.seed % 7); p.jump = 0; p.met = 0; } }
+  reset() { for (const p of this.list) { if (p.job) { const r = REGISTERS[p.reg]; p.x = r.x0 + 0.95; p.z = r.z0 - 0.36; p.home = Math.atan2(-1, 0.75); } else { [p.x, p.z] = p.walk[0]; p.at = 0; p.home = 0; } p.yaw = p.home; p.v = 0; p.ph = p.seed; p.t = 3 + (p.seed % 7); p.jump = 0; p.met = 0; p.gave = false; p.sour = 0; p.asked = 0; } }
   step(dt, you, him, talking) {
     for (const p of this.list) {
-      const dy = Math.hypot(you.x - p.x, you.z - p.z), dh = Math.hypot(him.x - p.x, him.z - p.z); let want = p.home, sp = 0; p.t -= dt; p.jump += ((dh < 1.5 && him.v > 1 ? 1 : 0) - p.jump) * Math.min(1, dt * 4);
+      const dy = Math.hypot(you.x - p.x, you.z - p.z), dh = Math.hypot(him.x - p.x, him.z - p.z); let want = p.home, sp = 0; p.t -= dt; if (p.sour > 0) p.sour -= dt; p.jump += ((dh < 1.5 && him.v > 1 ? 1 : 0) - p.jump) * Math.min(1, dt * 4);
       if (talking === p || dy < 1.7) want = Math.atan2(you.x - p.x, you.z - p.z);
       else if (p.walk && p.t <= 0) { const n = p.walk[1 - p.at], dx = n[0] - p.x, dz = n[1] - p.z, d = Math.hypot(dx, dz); if (d < 0.08) { p.at = 1 - p.at; p.t = 6 + (p.seed % 5); } else { sp = 0.95; want = Math.atan2(dx, dz); const k = Math.min(1, sp * dt / d); p.x += dx * k; p.z += dz * k; } }
       p.v += (sp - p.v) * Math.min(1, dt * 5); p.ph += p.v * dt * 4.4; const q = ((want - p.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; p.yaw += q * Math.min(1, dt * 5);
