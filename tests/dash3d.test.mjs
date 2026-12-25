@@ -77,3 +77,33 @@ test('moving is not a struggle: corners let you round, walls let you slide, and 
   const f = M.FIXTURES.find((q) => q.id === 'juice'), a = Math.PI / 4, q = go(5, f.z1 + M.YOU.r, 4.25 * Math.cos(a), -4.25 * Math.sin(a), 1); assert.ok(q.x - 5 > 3.2, 'slide ' + (q.x - 5)); const head = go(9.5, f.z1 + 1, 0, -4.25, 1.5); assert.ok(Math.abs(head.x - 9.5) < 0.1, 'straight into a shelf stays put');
   const r = rng(9), p = { x: 16, z: 20 }; let an = 0; for (let i = 0; i < 40000; i++) { if (i % 30 === 0) an = r() * 6.283; const ox = p.x, oz = p.z, vx = Math.cos(an) * 4.25, vz = Math.sin(an) * 4.25; p.x += vx / 60; p.z += vz / 60; M.collide(p, M.YOU.r); M.easeBy(p, ox, oz, vx, vz, 1 / 60); assert.ok(Math.hypot(p.x - ox, p.z - oz) < 0.08); for (const b of M.SOLIDS) assert.ok(!(p.x > b.x0 + 0.01 && p.x < b.x1 - 0.01 && p.z > b.z0 + 0.01 && p.z < b.z1 - 0.01)); }
 });
+// a player with thumbs: script(t, s) gives { a, m } for the RUN stick (a: + = right) and turn (-1..1, + = right) for the TURN stick
+const walk = async (x, z, yaw, sec, script, dt = 1 / 60) => {
+  const { Corner } = await import('../public/dash3d/corner.js'); const c = new Corner(), s = { x, z, yaw, speed: 0, rate: 0, log: [], c }; let vx = 0, vz = 0;
+  for (let t = 0; t < sec; t += dt) {
+    const q = { a: 0, m: 0, turn: 0, ...script(t, s) }; s.rate += (q.turn * 1.95 - s.rate) * Math.min(1, dt * (q.turn ? 18 : 28)); s.yaw -= s.rate * dt;
+    const o = c.step(dt, { x: s.x, z: s.z, yaw: s.yaw, rate: -s.rate, turning: !!q.turn, thumb: true, a: q.a, m: q.m, speed: s.speed, keep: q.keep }); if (c.to !== null) s.rate = 0; s.yaw = o.yaw;
+    const h = o.way - q.a, sp = q.m * M.YOU.run, k = 1 - Math.exp(-dt * 22); vx += (-Math.sin(h) * sp - vx) * k; vz += (-Math.cos(h) * sp - vz) * k; const ox = s.x, oz = s.z; s.x += vx * dt; s.z += vz * dt; M.collide(s, M.YOU.r); M.easeBy(s, ox, oz, -Math.sin(h) * sp, -Math.cos(h) * sp, dt); s.speed = Math.hypot(s.x - ox, s.z - oz) / dt; s.log.push([t, s.x, s.z, s.yaw, s.speed]);
+  } return s;
+};
+const near = (a, b, e, m) => assert.ok(Math.abs(a - b) < e, `${m}: ${a} not ${b}`), HALF = Math.PI / 2;
+test('a corner finishes itself: a short turn while running ends square in the aisle, either way', async () => {
+  // up the middle, a 0.3 s turn as the aisle opens (juice/snacks, z 9.1 to 10.9), then hands off
+  for (const [side, hold] of [[-1, 0.25], [-1, 0.35], [1, 0.3]]) { const s = await walk(16, 14, 0, 2.6, (t, s) => ({ m: 1, turn: s.go = s.go ?? (s.z < 11 ? t : undefined), ...(s.go !== undefined && t < s.go + hold ? { turn: side } : { turn: 0 }) })); near(s.yaw, -side * HALF, 0.004, `turn ${side} for ${hold}`); assert.ok(side > 0 || s.x < 13, 'ran on down the aisle, x ' + s.x); }
+});
+test('a small turn, or one into a shelf, comes back to straight; standing still or looking at food nothing moves', async () => {
+  let s = await walk(4, 10, -HALF, 1.6, (t) => ({ m: 1, turn: t > 0.3 && t < 0.42 ? 1 : 0 })); near(s.yaw, -HALF, 0.004, 'nudge'); s = await walk(4, 10, -HALF, 1.8, (t) => ({ m: 1, turn: t > 0.3 && t < 0.75 ? 1 : 0 })); near(s.yaw, -HALF, 0.004, 'into the shelf');
+  s = await walk(8, 10, -HALF, 1.5, (t) => ({ turn: t < 0.3 ? 1 : 0 })); assert.ok(Math.abs(s.yaw + HALF) > 0.3, 'standing, the view is yours'); s = await walk(8, 10, -HALF, 1, (t) => ({ m: 1, keep: true, turn: t < 0.4 ? -1 : 0 })); assert.ok(Math.abs(s.yaw + HALF) > 0.3, 'going to the food you turned to');
+  s = await walk(16, 26, 0.2, 2, () => ({ m: 1 })); near(s.yaw, 0.2, 1e-9, 'no turn, no drift');
+});
+test('one thumb walks the store: a hard push to a side takes the next opening, once; a soft one sidesteps', async () => {
+  let s = await walk(16, 13.4, 0, 2.2, (t, s) => ({ m: 1, a: s.z < 11 || s.on ? (s.on = 1, -HALF) : 0 })); near(s.yaw, HALF, 0.004, 'left'); assert.ok(s.x < 12.5, 'down the aisle: ' + s.x); near(s.z, 10, 0.9, 'in the aisle');
+  s = await walk(16, 10, 0, 1.5, () => ({ m: 0.5, a: -HALF })); near(s.yaw, 0, 1e-9, 'a soft push'); s = await walk(8, 10, -HALF, 1.2, (t) => ({ m: 1, a: t > 0.2 ? -1.1 : 0 })); near(s.yaw, -HALF, 1e-9, 'along a shelf, leaning on it, is not a turn');
+  s = await walk(8, 10, -HALF, 2, (t) => ({ m: 1, a: t < 1.6 ? -HALF : 0 })); near(s.yaw, 0, 0.004, 'held against a shelf: you face it');
+  // hugging the shelf with the thumb up and to the side: it turns when the shelf ends
+  s = await walk(8, 9.5, -HALF, 3.4, () => ({ m: 1, a: -1.0 })); near(s.yaw, 0, 0.004, 'round the end of the shelf'); assert.ok(s.z < 7.5, 'and up the middle: ' + s.z);
+});
+test('the view comes round smoothly: never faster than 250 degrees a second, never past the mark', async () => {
+  const s = await walk(16, 13.4, 0, 2.2, (t, s) => ({ m: 1, a: s.z < 11 || s.on ? (s.on = 1, -HALF) : 0 })); let top = 0, over = 0; for (let i = 1; i < s.log.length; i++) { top = Math.max(top, Math.abs(s.log[i][3] - s.log[i - 1][3]) * 60); over = Math.max(over, s.log[i][3] - HALF); } assert.ok(top < 4.4, 'top ' + top); assert.ok(over < 0.001, 'over ' + over);
+});
+test('any thumbs at all: never inside a shelf, never a broken number', async () => { const r = rng(4); let q = {}; const s = await walk(16, 20, 0, 400, (t) => { if (r() < 0.04) q = { m: r(), a: (r() - 0.5) * 6.28, turn: r() < 0.3 ? r() * 2 - 1 : 0, keep: r() < 0.1 }; return q; }); for (const [, x, z, y] of s.log) { assert.ok(Number.isFinite(y)); for (const b of M.SOLIDS) assert.ok(!(x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1)); } });

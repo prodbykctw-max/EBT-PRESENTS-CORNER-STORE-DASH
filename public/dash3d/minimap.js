@@ -20,5 +20,6 @@ export function drawMap(canvas, v, names = false) {
   for (const i of v.items) if (!i.got) { const on = v.show === i; dot(i.x, i.z + 0.62, on ? 7.5 : 5, on ? '#3dff8f' : '#ffe14a'); if (names) { g.font = `${15 * u}px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 4 * u; g.strokeStyle = '#0d0a14'; const t = i.id, x = X(i.x) + 9 * u, z = Z(i.z + 0.67); g.strokeText(t, x, z); g.fillStyle = '#ffe14a'; g.fillText(t, x, z); } }
   if (v.him) { const k = plan(w, h, names).k, on = v.him.mode === 'chase'; g.beginPath(); g.arc(X(v.him.x), Z(v.him.z), BULLY.circle * k, 0, 7); g.fillStyle = on ? 'rgba(255,60,60,.24)' : 'rgba(255,60,60,.1)'; g.fill(); g.lineWidth = 1.6 * u; g.strokeStyle = on ? 'rgba(255,90,90,.95)' : 'rgba(255,110,110,.55)'; g.stroke(); }   // his circle: outside it he leaves you alone
   if (v.him) dot(v.him.x, v.him.z, 6.5, '#ff4d4d', '#fff');
-  g.save(); g.translate(X(v.x), Z(v.z)); g.rotate(-v.yaw); g.beginPath(); g.moveTo(0, -11 * u); g.lineTo(7.5 * u, 8 * u); g.lineTo(0, 4 * u); g.lineTo(-7.5 * u, 8 * u); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.8 * u; g.strokeStyle = '#0d0a14'; g.stroke(); g.restore();
+  g.save(); g.translate(X(v.x), Z(v.z)); g.rotate(-v.yaw); g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 19 * u, -2.12, -1.02); g.closePath(); g.fillStyle = 'rgba(255,255,255,.55)'; g.fill(); g.beginPath(); g.arc(0, 0, 5.5 * u, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.8 * u; g.strokeStyle = '#0d0a14'; g.stroke();   // you, and what you can see from there
+  g.restore();
 }
