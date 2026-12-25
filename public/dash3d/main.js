@@ -1,6 +1,6 @@
 // Corner Store Dash 3D: the store in first person, one page for phone, computer and Meta Quest (vr.js). The map and the rules are map.js, the
 // building is store.js + art.js, the camcorder is post.js. Look: the "Midnight Video" reel the owner sent (Dec 22 2026), our store, our food.
-import { MoveStick, TurnHand } from './stick.js';
+import { MoveStick, TurnHand, landing } from './stick.js';
 import * as THREE from '../drive/vendor/three.module.min.js';
 import { GLTFLoader } from '../drive/vendor/GLTFLoader.js';
 import { MeshoptDecoder } from '../drive/vendor/meshopt_decoder.module.js';
@@ -104,7 +104,7 @@ function steer(dt) {
   rate.x += (tx * TURN.rate * sp - rate.x) * Math.min(1, dt * (Math.abs(tx) > 0.01 ? TURN.ramp : TURN.stop)); rate.y += (ty * TURN.tilt * sp - rate.y) * Math.min(1, dt * (Math.abs(ty) > 0.01 ? TURN.ramp : TURN.stop));
   S.yaw -= rate.x * dt; S.pitch = Math.max(-1.2, Math.min(1.1, S.pitch + rate.y * dt));
 }
-function gamepad() { const g = [...(navigator.getGamepads?.() || [])].find((q) => q && q.connected && q.mapping === 'standard'); if (!g) { pad.x = pad.y = pad.lx = pad.ly = 0; return; } const two = (x, y) => { const m = Math.hypot(x, y); if (m < 0.16) return [0, 0]; const n = Math.min(1, (m - 0.16) / 0.78) / m; return [x * n, y * n]; }, [a, b] = two(g.axes[0], g.axes[1]), [c, d] = two(g.axes[2], g.axes[3]), cv = (v) => Math.sign(v) * Math.pow(Math.abs(v), TURN.curve); { const r = padStick.read(a * 40, b * 40); pad.lx = Math.sin(r.a) * r.m; pad.ly = Math.cos(r.a) * r.m; } pad.x = cv(c); pad.y = Math.abs(d) < Math.abs(c) * TURN.flat ? 0 : -cv(d); const hit = (i) => { const p = !!g.buttons[i]?.pressed, f = p && !pad.b[i]; pad.b[i] = p; return f; }; if (hit(0) | hit(7) | hit(2)) { if (S.state === 'play') grab(); else if (S.state === 'pause') { $('how').hidden = true; resume(); } else if (S.state === 'title' && $('how').hidden) how('title'); else if (S.state === 'title') howGo(); else if (!$('end').hidden) start(); } if (hit(3)) if (S.state === 'play') light(); if (hit(9)) if (S.state === 'play') pause(); else if ($('how').hidden) resume(); else howBack(); }
+function gamepad() { const g = [...(navigator.getGamepads?.() || [])].find((q) => q && q.connected && q.mapping === 'standard'); if (!g) { pad.x = pad.y = pad.lx = pad.ly = 0; pad.on = null; return; } const two = (x, y) => { const m = Math.hypot(x, y); if (m < 0.16) return [0, 0]; const n = Math.min(1, (m - 0.16) / 0.78) / m; return [x * n, y * n]; }, [a, b] = two(g.axes[0], g.axes[1]), [c, d] = two(g.axes[2], g.axes[3]), cv = (v) => Math.sign(v) * Math.pow(Math.abs(v), TURN.curve); { const was = { a: padStick.a, m: padStick.m }, r = padStick.read(a * 40, b * 40); if (r.m || c || d) pad.on = g; if (S.state === 'play') clicks(was, r); pad.lx = Math.sin(r.a) * r.m; pad.ly = Math.cos(r.a) * r.m; } pad.x = cv(c); pad.y = Math.abs(d) < Math.abs(c) * TURN.flat ? 0 : -cv(d); const hit = (i) => { const p = !!g.buttons[i]?.pressed, f = p && !pad.b[i]; pad.b[i] = p; return f; }; if (hit(0) | hit(7) | hit(2)) { if (S.state === 'play') grab(); else if (S.state === 'pause') { $('how').hidden = true; resume(); } else if (S.state === 'title' && $('how').hidden) how('title'); else if (S.state === 'title') howGo(); else if (!$('end').hidden) start(); } if (hit(3)) if (S.state === 'play') light(); if (hit(9)) if (S.state === 'play') pause(); else if ($('how').hidden) resume(); else howBack(); }
 const turn = (dx, dy, k) => { S.yaw -= dx * k; S.pitch = Math.max(-1.2, Math.min(1.1, S.pitch - dy * k)); };
 addEventListener('mousemove', (e) => { if (S.state !== 'play' || touch) return; turn(Math.max(-160, Math.min(160, e.movementX)), Math.max(-160, Math.min(160, e.movementY)) * 0.8, 0.0034 * SPEEDS[speedAt][1]);
   // the browser did not give us the mouse: resting it near a side of the picture keeps you turning that way
@@ -113,14 +113,24 @@ document.addEventListener('mouseleave', () => { edge.x = 0; });
 canvas.addEventListener('mousedown', (e) => { if (S.state !== 'play' || touch) return; if (!locked) lock(); if (e.button === 0) grab(); });
 // touch: the left side moves, the right side turns and looks (stick.js); a short tap on the right grabs what you are aiming at. The phone's own list of
 // fingers on the glass decides what is held, so a lift it never reported lets go at the next touch; the stick's middle is where the thumb
-// landed (lift or come back to it and you stop). The knob is drawn in the direction the game took, so you can see it click between the 8
+// landed (lift or come back to it and you stop). Landing on the ring presses that side of it, like a key (landing in stick.js). The
+// knob is only ever where the game has you: the middle, half way (sneaking) or hard against the ring (flat out)
 const FULL = 38, thumb = new MoveStick(), padStick = new MoveStick(), hand = new TurnHand(), face = $('stick'), nub = face.firstElementChild;
 const place = (el, x, y) => { const r = 66, X = Math.max(r, Math.min(innerWidth - r, x)), Y = Math.max(r, Math.min(innerHeight - r - 24, y)); el.style.cssText = `left:${X}px;top:${Y}px;right:auto;bottom:auto;opacity:1`; };
 const knob = (el, dx, dy, full) => { const k = Math.min(1, full / Math.max(1, Math.hypot(dx, dy))); el.style.transform = `translate(${dx * k}px,${dy * k}px)`; };
-function letGo(o) { o.id = null; if (o === look) { const q = hand.lift(SPEEDS[speedAt][1]); if (q && S.state === 'play') quarter(q); return; } thumb.reset(); hand.go(false); stick.x = stick.y = 0; nub.style.transform = ''; face.style.cssText = ''; }
+/** a press you can tell without looking: a thud and a buzz when you reach flat out, a light click when the direction changes, a soft one when a turn goes.
+ *  Android phones and controllers shake; iPhones let no web page shake while a thumb is sliding (checked Dec 25 2026), so there it is the sound and the ring */
+const feel = (k) => { snd.key(k); if (!pad.on) navigator.vibrate?.([0, 7, 20, 13][k]); else pad.on.vibrationActuator?.playEffect?.('dual-rumble', { duration: [0, 18, 55, 35][k], strongMagnitude: k === 2 ? 0.8 : 0.2, weakMagnitude: [0, 0.35, 0.7, 0.5][k] })?.catch?.(() => {}); };
+const clicks = (was, r) => { if (r.m === 1 && was.m !== 1) feel(2); else if (r.m && r.a !== was.a) feel(1); };
+/** the stick, drawn as what it is: off, sneaking (half way) or flat out (against the wall of the ring, which goes solid) */
+function push(dx, dy, dt) {
+  const was = { a: thumb.a, m: thumb.m }, r = thumb.read(dx, dy, dt), k = r.m === 1 ? FULL : r.m ? FULL / 2 : 0; stick.x = Math.sin(r.a) * r.m; stick.y = Math.cos(r.a) * r.m; if (r.m) knob(nub, Math.sin(r.a) * k, -Math.cos(r.a) * k, FULL); else knob(nub, dx, dy, FULL);
+  if (r.m !== was.m) { face.classList.toggle('run', r.m === 1); face.lastElementChild.textContent = r.m === 1 ? 'RUN' : r.m ? 'SNEAK' : 'MOVE'; } clicks(was, r); hand.go(r.m > 0, SPEEDS[speedAt][1]); if (r.m) S.keyed = false;
+}
+function letGo(o) { o.id = null; if (o === look) { const q = hand.lift(SPEEDS[speedAt][1]); if (q && S.state === 'play') quarter(q); return; } thumb.reset(); hand.go(false); stick.x = stick.y = 0; nub.style.transform = ''; face.style.cssText = ''; face.classList.remove('run'); face.lastElementChild.textContent = 'MOVE'; }
 /** a hard turn at a run: your speed goes with you, and if you swiped a step early or late you still take the opening you meant (cornerAt in map.js) */
 function quarter(dir) {
-  const you = S.you, a = hand.way + dir * Math.PI / 2, f = [-Math.sin(a), -Math.cos(a)], n = [-Math.sin(hand.way), -Math.cos(hand.way)], v = [you.vx, you.vz]; S.corner = null;
+  const you = S.you, a = hand.way + dir * Math.PI / 2, f = [-Math.sin(a), -Math.cos(a)], n = [-Math.sin(hand.way), -Math.cos(hand.way)], v = [you.vx, you.vz]; S.corner = null; feel(3);
   if (thumb.k === 0 && Math.hypot(...v) > 1.2) { const s = M.cornerAt(you.x, you.z, f[0], f[1], n[0], n[1]); if (s) { S.corner = { x: f[0] * Math.sign(s), z: f[1] * Math.sign(s), left: Math.abs(s), wait: 0 }; return; } }
   you.vx = -v[1] * dir; you.vz = v[0] * dir;
 }
@@ -131,13 +141,13 @@ const lookFrom = (q, e, far = 0) => { Object.assign(look, { id: q.identifier, x:
 canvas.addEventListener('touchstart', (e) => {
   if (S.state !== 'play') return; e.preventDefault(); held(e.touches);
   for (const q of e.changedTouches) { const id = q.identifier, x = q.clientX, y = q.clientY;
-    if (x < innerWidth * 0.48) { letGo(stick); Object.assign(stick, { id, ox: x, oy: y, at: performance.now() }); place(face, x, y); }   // a new thumb always takes over
+    if (x < innerWidth * 0.48) { letGo(stick); const b = face.getBoundingClientRect(), hx = x - b.left - b.width / 2, hy = y - b.top - b.height / 2, on = Math.hypot(hx, hy) < 88, [mx, my] = on ? landing(hx, hy) : [0, 0]; Object.assign(stick, { id, ox: x + mx, oy: y + my, at: performance.now() }); if (!on) place(face, x, y); push(-mx, -my, 1 / 60); }   // a new thumb always takes over
     else lookFrom(q, e); }
 }, { passive: false });
 addEventListener('touchmove', (e) => {
   held(e.touches); if (S.state !== 'play') return; if (e.cancelable && e.target === canvas) e.preventDefault();
   for (const q of e.changedTouches) {
-    if (q.identifier === stick.id) { const dx = q.clientX - stick.ox, dy = q.clientY - stick.oy, now = performance.now(), r = thumb.read(dx, dy, (now - stick.at) / 1000), d = Math.hypot(dx, dy); stick.at = now; stick.x = Math.sin(r.a) * r.m; stick.y = Math.cos(r.a) * r.m; if (r.m) knob(nub, Math.sin(r.a) * d, -Math.cos(r.a) * d, FULL); else knob(nub, dx, dy, FULL); hand.go(r.m > 0, SPEEDS[speedAt][1]); if (r.m) S.keyed = false; }
+    if (q.identifier === stick.id) { const now = performance.now(), dt = (now - stick.at) / 1000; stick.at = now; push(q.clientX - stick.ox, q.clientY - stick.oy, dt); }
     else if (q.identifier === look.id) { const o = hand.drag(q.clientX - look.x, q.clientY - look.y, e.timeStamp / 1000, stick.id !== null && thumb.m > 0, SPEEDS[speedAt][1]); look.x = q.clientX; look.y = q.clientY; if (o) quarter(o); if (hand.far > 30) { if (S.chat) S.chat.age = 9; $('aim').classList.add('done'); } } }
 }, { passive: false });
 const lift = (e) => { if (S.state === 'play' && e.type === 'touchend') for (const q of e.changedTouches) if (q.identifier === look.id && hand.far < 12 && performance.now() - look.t < 320) grab(); held(e.touches); };
@@ -223,8 +233,8 @@ export function tick(dt, mv) {
     const ac = 1 - Math.exp(-dt * (m > 0.01 ? 22 : 26)); you.vx += (tx - you.vx) * ac; you.vz += (tz - you.vz) * ac; const ox = you.x, oz = you.z; you.x += you.vx * dt; you.z += you.vz * dt; M.collide(you, M.YOU.r); folk.push(you, M.YOU.r, tx, tz); M.easeBy(you, ox, oz, tx, tz, dt); you.dx = you.x - ox; you.dz = you.z - oz; if (S.corner) { const c = S.corner, went = you.dx * c.x + you.dz * c.z; c.left -= went; c.wait = went < sp * dt * 0.3 && c.left > 0.05 ? c.wait + dt : 0; if (c.left < 0.02) { S.corner = null; you.vx = -Math.sin(a) * sp; you.vz = -Math.cos(a) * sp; } } you.speed = Math.hypot(you.dx, you.dz) / Math.max(dt, 1e-4);
     bob += you.speed * dt; if (bob - stepAt > (you.speed > 3 ? 1.35 : 0.85)) { stepAt = bob; snd.step(you.speed > 3); }
     folk.step(dt, you, S.bully, S.chat?.p); chatTick(dt); if (S.state !== 'play') return;
-    if (!S.hold) { const c = S.bully.step(dt, you, S.got, S.scale); if (S.bully.entered) { S.bully.entered = false; snd.door(); say('HE JUST WALKED IN.', 2.4); } if (S.bully.spotted) { S.bully.spotted = false; if (S.secs - (S.sp0 || -99) > 9 || S.secs < 2) { S.sp0 = S.secs; snd.spotted(); say(S.bully.sees ? 'HE SEES YOU. RUN.' : 'HE HEARD YOU.', 1.8); } } if (S.bully.quit) { S.bully.quit = false; say('YOU LOST HIM.', 1.8); } if (c === 'caught') { finish(false); return; } }
-    const d = Math.hypot(S.bully.x - you.x, S.bully.z - you.z); S.near = S.bully.mode === 'wait' ? 0 : Math.max(0, Math.min(1, (M.BULLY.circle + 0.5 - d) / 6.5)); heartT -= dt; if (S.near > 0.05 && heartT <= 0) { snd.heart(S.near); heartT = 1.15 - 0.45 * S.near; }
+    you.talking = !!S.chat; if (!S.hold) { const c = S.bully.step(dt, you, S.got, S.scale); if (S.bully.entered) { S.bully.entered = false; snd.door(); say('HE JUST WALKED IN.', 2.4); } if (S.bully.spotted) { S.bully.spotted = false; if (S.secs - (S.sp0 || -99) > 9 || S.secs < 2) { S.sp0 = S.secs; snd.spotted(); say(S.bully.sees ? 'HE SEES YOU. RUN.' : 'HE HEARD YOU.', 1.8); } } if (S.bully.quit) { S.bully.quit = false; say('YOU LOST HIM.', 1.8); } if (c === 'caught') { finish(false); return; } }
+    const d = Math.hypot(S.bully.x - you.x, S.bully.z - you.z); S.near = S.bully.mode === 'wait' ? 0 : Math.max(0, Math.min(1, (S.bully.ring + 0.5 - d) / (M.BULLY.circle * 0.8))); heartT -= dt; if (S.near > 0.05 && heartT <= 0) { snd.heart(S.near); heartT = 1.15 - 0.45 * S.near; }
     // at a register with everything: the cashier starts ringing you up, and holds him back once if nobody has yet
     if (S.got === S.items.length && !S.paid) { const k = M.PADS.findIndex((p) => Math.hypot(p.x - you.x, p.z - you.z) < p.r); if (k < 0) S.greeted = false; else if (!S.greeted) { S.greeted = true; if (!S.shout && S.bully.mode !== 'wait') hold(4.5); speak(folk.list.find((p) => p.reg === k)); } }
     if (msgT > 0 && (msgT -= dt) <= 0) say('', 0);

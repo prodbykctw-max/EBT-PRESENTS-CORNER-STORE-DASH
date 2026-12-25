@@ -1,6 +1,8 @@
 // The two hands, and they never mix (owner, Dec 25 2026, with a screen recording: "the left stick should only move you forward or back or left or
 // right... the right should be the one that lets me look. I'd rather not use a stick and just use touchscreen"):
-//   the left stick MOVES you: ahead, back, left, right and the four slants between, from where you are looking. It never turns the view.
+//   the left stick MOVES you: ahead, back, left, right and the four slants between, from where you are looking. It never turns the view. It works
+//   like the keys on a keyboard (owner, Dec 25: "it's a lot easier on keyboard... you don't set no firm barriers for me to feel like I know I'm moving
+//   as fast as I can"): landing on the ring is a key press, a direction is on or off, and flat out is a wall you see, hear and feel.
 //   the right side of the screen TURNS you. Running, a swipe is one hard quarter turn, square to the aisles, and you keep your speed (owner, the
 //   same day, second recording: "if I'm making a turn I'm making a turn: quick turn, square my shoulders, and I'm walking forward immediately").
 //   In that recording a turn was worth only the finger's travel, 20 to 56 degrees a swipe: 24 corrections in 15 seconds, never once square.
@@ -10,19 +12,22 @@
 // Pure maths, no three.js: tested in tests/dash3d.test.mjs.
 const E = Math.PI / 4, D2R = Math.PI / 180;
 export const MOVE = {
-  dead: 7, run: 16,     // px from where the thumb landed: sneaking from the first, full run from the second
-  reach: 64,            // the stick is never longer than this: a thumb further out still changes direction with a short slide
-  up: 32 * D2R, side: 66 * D2R, down: 114 * D2R, back: 148 * D2R,   // where ahead ends and the slant starts, then the side, the slant back, straight back
+  dead: 6, run: 12, keep: 9,   // px from the stick's middle: sneaking from the first, flat out from the second, and flat out holds until you are back inside the third
+  press: 24, lead: 18,  // a thumb that lands this far from the ring's middle has pressed that side of it: you go at once, and the stick's middle is taken to be `lead` px behind the thumb
+  reach: 48,            // the stick is never longer than this: a thumb further out still changes direction with a short slide
+  up: 34 * D2R, side: 66 * D2R, down: 114 * D2R, back: 148 * D2R,   // where ahead ends and the slant starts, then the side, the slant back, straight back
   hyst: 6 * D2R,        // a direction holds on this far past its edge, so a shaky thumb never flickers between two
   lean: 12 * D2R, tau: 0.8,   // everybody's "up" leans a little: ahead reaches further on the side yours does, by half of its lean, at most this much; learned over this many seconds
 };
+/** where the stick's middle is for a thumb that lands (dx, dy) from the ring's middle: [x, y] from the thumb. [0, 0] = it landed in the middle */
+export const landing = (dx, dy) => { if (Math.hypot(dx, dy) < MOVE.press) return [0, 0]; const a = Math.round(Math.atan2(dx, -dy) / E) * E; return [-Math.sin(a) * MOVE.lead, Math.cos(a) * MOVE.lead]; };
 /** thumb position -> one of 8 directions. a: angle from up, + = right, always a multiple of 45 degrees. m: 0, 0.5 (sneaking) or 1 (running) */
 export class MoveStick {
   constructor() { this.reset(); }
   reset() { this.k = null; this.fast = false; this.cx = this.cy = 0; this.lean = 0; this.fresh = true; this.a = this.m = 0; return this; }
   read(dx, dy, dt = 1 / 60) {
     const R = MOVE, d = Math.hypot(dx, dy); if (d < R.dead) return this.reset();
-    this.fast = d > (this.fast ? R.run - 4 : R.run);
+    this.fast = d > (this.fast ? R.keep : R.run);
     let x = dx - this.cx, y = dy - this.cy; const r = Math.hypot(x, y); if (r > R.reach) { this.cx += x * (1 - R.reach / r); this.cy += y * (1 - R.reach / r); x = dx - this.cx; y = dy - this.cy; }
     // coming back toward the middle is easing off, never the other way: the far side only counts once the thumb is really past the middle
     if (this.k === null || x * dx + y * dy > 0) {
@@ -52,11 +57,12 @@ export class LookDrag {
 }
 // The store is a square grid, so you always face, and always run, one of its four ways.
 export const TURN = {
-  flick: 16, quick: 0.2,   // px sideways, forgotten over this many seconds: a real thumb swipe is 30 to 85 px in 0.2 s (measured in his recording) and
-                           // turns after its first 18 to 25 px; a tap, or a thumb resting on the glass, never gets there
+  flick: 13, quick: 0.2,   // px sideways, forgotten over this many seconds: a real thumb swipe is 30 to 85 px in 0.2 s (measured in his recording) and
+                           // turns after its first 15 to 20 px; a tap, or a thumb resting on the glass, never gets there
   far: 56,                 // slower than that, this many px in all
   done: 22, within: 1.2,   // a slower, shorter swipe counts when the thumb lifts: this many px, begun at most this many seconds ago
-  time: 0.14,              // seconds for the quarter turn (LOOK SPEED scales it): fast at the start, a clean stop
+  time: 0.25, off: 0.9,    // seconds for the quarter turn (LOOK SPEED scales it), and how briskly it sets off: it swings in and settles. 0.14 with a hard start was a snap;
+                           // owner: "smoother, about 50% of the way"
   glance: 0.2,             // running, the view gives this much (radians) with the finger before the turn goes, so you feel it at once
   again: 0.45,             // one swipe is one turn. A thumb that stays on the glass can swipe again the same way; its trip back never counts until this many seconds later
   small: 0.2,              // standing, a look of less than this (11 degrees) springs back; more goes on to the next square way
@@ -95,7 +101,7 @@ export class TurnHand {
   /** every frame. wait: somebody is being looked at, leave the eyes alone */
   step(dt, speed = 1, wait = false) {
     if (!this.to && !this.on && !wait && Math.abs(this.base - this.way) > 1e-6) this.square(speed * 0.5, false);
-    if (this.to) { const m = this.to; m.u = Math.min(1, m.u + dt / m.T); const e = 1 - (1 - m.u) * (1 - m.u); this.base = m.u === 1 ? this.way : m.y + (this.way - m.y) * e; if (m.level) this.pitch = m.p + (TURN.level - m.p) * e; if (m.u === 1) this.to = null; }
+    if (this.to) { const m = this.to; m.u = Math.min(1, m.u + dt / m.T); const u = m.u, e = (u * u * u - 2 * u * u + u) * TURN.off + 3 * u * u - 2 * u * u * u; this.base = m.u === 1 ? this.way : m.y + (this.way - m.y) * e; if (m.level) this.pitch = m.p + (TURN.level - m.p) * e; if (m.u === 1) this.to = null; }
     this.yaw = this.base - this.off; this.gave = [this.yaw, this.pitch];
   }
 }
