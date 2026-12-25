@@ -94,7 +94,7 @@ test('a corner finishes itself: a short turn while running ends square in the ai
 test('a small turn, or one into a shelf, comes back to straight; standing still or looking at food nothing moves', async () => {
   let s = await walk(4, 10, -HALF, 1.6, (t) => ({ m: 1, turn: t > 0.3 && t < 0.42 ? 1 : 0 })); near(s.yaw, -HALF, 0.004, 'nudge'); s = await walk(4, 10, -HALF, 1.8, (t) => ({ m: 1, turn: t > 0.3 && t < 0.75 ? 1 : 0 })); near(s.yaw, -HALF, 0.004, 'into the shelf');
   s = await walk(8, 10, -HALF, 1.5, (t) => ({ turn: t < 0.3 ? 1 : 0 })); assert.ok(Math.abs(s.yaw + HALF) > 0.3, 'standing, the view is yours'); s = await walk(8, 10, -HALF, 1, (t) => ({ m: 1, keep: true, turn: t < 0.4 ? -1 : 0 })); assert.ok(Math.abs(s.yaw + HALF) > 0.3, 'going to the food you turned to');
-  s = await walk(16, 26, 0.2, 2, () => ({ m: 1 })); near(s.yaw, 0.2, 1e-9, 'no turn, no drift');
+  s = await walk(16, 26, 0, 2, () => ({ m: 1 })); near(s.yaw, 0, 1e-12, 'square and no turn: the view never moves'); s = await walk(16, 26, 0.5, 0.8, () => ({ m: 0 })); near(s.yaw, 0.5, 1e-12, 'standing'); s = await walk(16, 26, 0.5, 2, () => ({ m: 1 })); near(s.yaw, 0, 0.004, 'left crooked after food or a talk: running squares up');
 });
 test('one thumb walks the store: a hard push to a side takes the next opening, once; a soft one sidesteps', async () => {
   let s = await walk(16, 13.4, 0, 2.2, (t, s) => ({ m: 1, a: s.z < 11 || s.on ? (s.on = 1, -HALF) : 0 })); near(s.yaw, HALF, 0.004, 'left'); assert.ok(s.x < 12.5, 'down the aisle: ' + s.x); near(s.z, 10, 0.9, 'in the aisle');
@@ -107,3 +107,22 @@ test('the view comes round smoothly: never faster than 250 degrees a second, nev
   const s = await walk(16, 13.4, 0, 2.2, (t, s) => ({ m: 1, a: s.z < 11 || s.on ? (s.on = 1, -HALF) : 0 })); let top = 0, over = 0; for (let i = 1; i < s.log.length; i++) { top = Math.max(top, Math.abs(s.log[i][3] - s.log[i - 1][3]) * 60); over = Math.max(over, s.log[i][3] - HALF); } assert.ok(top < 4.4, 'top ' + top); assert.ok(over < 0.001, 'over ' + over);
 });
 test('any thumbs at all: never inside a shelf, never a broken number', async () => { const r = rng(4); let q = {}; const s = await walk(16, 20, 0, 400, (t) => { if (r() < 0.04) q = { m: r(), a: (r() - 0.5) * 6.28, turn: r() < 0.3 ? r() * 2 - 1 : 0, keep: r() < 0.1 }; return q; }); for (const [, x, z, y] of s.log) { assert.ok(Number.isFinite(y)); for (const b of M.SOLIDS) assert.ok(!(x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1)); } });
+// a real thumb: leans, wobbles and shakes. px from where it landed, 60 readings a second
+const thumbRun = async (lean, sec = 6, reach = 48, seed = 5) => { const { RunStick } = await import('../public/dash3d/corner.js'), r = rng(seed), k = new RunStick(), out = []; let jx = 0, jy = 0; for (let t = 0; t < sec; t += 1 / 60) { jx += (r() - 0.5) * 4 - jx * 0.1; jy += (r() - 0.5) * 4 - jy * 0.1; const g = Math.min(1, t / 0.12), a = lean + 0.17 * Math.sin(t * 2.1); k.read(Math.sin(a) * reach * g + jx, -Math.cos(a) * reach * g + jy, 1 / 60); out.push({ t, a: k.a, m: k.m }); } return out; };
+test('a leaning, shaking thumb still runs dead straight at full speed, near or far out', async () => {
+  for (const lean of [-0.38, -0.2, 0, 0.2, 0.38]) for (const reach of [30, 48, 110]) for (const seed of [1, 2, 3]) { const o = await thumbRun(lean, 6, reach, seed), on = o.filter((q) => q.t > 0.15); assert.ok(on.every((q) => q.m === 1), `lean ${lean} reach ${reach}: dropped out of the run`); assert.ok(on.every((q) => Math.abs(q.a) < 0.18), `lean ${lean} reach ${reach}: crooked ${Math.max(...on.map((q) => Math.abs(q.a)))}`); }
+});
+test('the stick says ahead, a side or back; far out a slide to the side is enough, and sliding back is straight on', async () => {
+  const { RunStick } = await import('../public/dash3d/corner.js'); const go = (pts) => { const k = new RunStick(); let r = []; let [x, y] = [0, 0]; for (const [tx, ty, sec] of pts) { const n = Math.round(sec * 60), x0 = x, y0 = y; for (let i = 1; i <= n; i++) { x = x0 + (tx - x0) * i / n; y = y0 + (ty - y0) * i / n; k.read(x, y, 1 / 60); } r.push([+k.a.toFixed(2), k.m]); } return r; };
+  assert.deepEqual(go([[0, -14, 0.2]]), [[0, 0.5]], 'a small push sneaks'); assert.deepEqual(go([[-40, -5, 0.2]]), [[-1.57, 1]]); assert.deepEqual(go([[3, 45, 0.2]]), [[3.14, 1]]);
+  assert.deepEqual(go([[0, -100, 0.2], [0, -100, 0.5], [-45, -100, 0.12], [-45, -100, 1], [0, -100, 0.12]]), [[0, 1], [0, 1], [-1.57, 1], [-1.57, 1], [0, 1]]); assert.deepEqual(go([[0, -60, 0.2], [-25, -60, 1.5]])[1][0], 0, 'a slow creep of the thumb is not a turn');
+});
+test('early or a bit late for the corner: you still take it', async () => {
+  for (const z of [12.4, 11.8, 11.2, 10, 9.4, 9]) { const s = await walk(16, 14.5, 0, 2.6, (t, s) => ({ m: 1, a: s.z < z || s.on ? (s.on = 1, -HALF) : 0 })); near(s.yaw, HALF, 0.004, 'from ' + z); near(s.z, 10, 0.95, 'in the aisle, from ' + z); assert.ok(s.x < 13); }
+});
+test('running dead straight never gets you stuck on a customer', () => {
+  const f = new P.Folk(), you = {}; for (const p of f.list) { if (!(p.x > 3 && p.x < 28 && p.z > 1.5)) continue; for (const off of [0, 0.05, -0.05, 0.2]) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const x0 = p.x - dx * 1.6 + dz * off, z0 = p.z - dz * 1.6 + dx * off; if (!M.clearLine(x0, z0, p.x + dx * 1.6, p.z + dz * 1.6, M.SOLIDS, M.YOU.r)) continue; you.x = x0; you.z = z0;
+    for (let t = 0; t < 2.5; t += 1 / 60) { const ox = you.x, oz = you.z; you.x += dx * M.YOU.run / 60; you.z += dz * M.YOU.run / 60; M.collide(you, M.YOU.r); f.push(you, M.YOU.r, dx, dz); M.easeBy(you, ox, oz, dx * M.YOU.run, dz * M.YOU.run, 1 / 60); }
+    assert.ok((you.x - p.x) * dx + (you.z - p.z) * dz > 0.5, `${p.id} stops you, off ${off} going ${dx},${dz}: ${((you.x - p.x) * dx + (you.z - p.z) * dz).toFixed(2)}`); } }
+});
