@@ -23,7 +23,7 @@
   html{ -webkit-text-size-adjust:100%; text-size-adjust:100%; }
   html,body{ height:100%; overscroll-behavior:none; }
   body{ background:var(--ink); color:var(--cream); overflow:hidden;
-    font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+    font-family:'KCTW Pixel',ui-monospace,'SF Mono',Menlo,Consolas,monospace;
     touch-action:manipulation; user-select:none; -webkit-user-select:none;
     display:flex; align-items:center; justify-content:center; }
   canvas#view{ image-rendering:pixelated; image-rendering:crisp-edges; touch-action:none; display:block;
@@ -92,6 +92,7 @@
     border:4px solid var(--navy); box-shadow:0 6px 0 var(--navy), 0 0 0 3px var(--gold);
     padding:22px 18px 18px; max-width:340px; width:92%; }
   /* Title font: Sedgwick Ave Display (SIL OFL 1.1, standalone/font_sedgwick_OFL.txt), inlined by build.mjs; only the painted title uses it */
+  @font-face{font-family:'KCTW Pixel';src:url(data:font/woff2;base64,d09GMgABAAAAAAOcAAoAAAAACCQAAANRAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAAhBYKhkyFNAE2AiQDHgseAAQgBWkHgQobtAYgngV240sTIsfQONtYK0FbQSS8g//Htd5z87L0MpP/i7CQli2xMEB6SZZYaVKmNQZBdW1Jj//9uP4sEaIqQwQUqXfferoc+s6Wwq8UPojbFoMxmqzxnNf0NEQF4eH/5l+g5kBKIMBI34loT6EE/7bv/7Ofq/9O39neNoicjidCtBq+WwNvYlYCZwlLwTxC5XRKJhVTrS09wWxjxeRF+K6YLQQCCZGseSUvXoCTl0JfNI3N5i6o63AApe145qc3Y0iEf9UnIq8AO9hOpN0X/bQ/Dn+lKFVpSleGMpWlbOUo105759+dn5/6N0Dty9Co7/wj8Lf4NjwMfFlxXzRlzIghwwb16tYJ4EMCBMAAP5lZC3484XSSbLd9wqmpOgM6BlMboC9ABO6nhLg/EIn7I+E8/BE9LgXR4lIpKho0MHT5DkN+wIQJbSz5BRs2RBz5A1fuSnfqiOgARt6EBQtd2Hk7eQAi8c4n4bzzQ4h/QtT8U52o0H//yaAGIAOwGVgGbQedAgBEAECJF+rRsNpY7tZsHsW43qlWu6sSJa6kSrVEGzT5WI6kH7MlicudBLLuTVkyrLbKj5a12fSnqUdvxRTkU30ZOle3EmMhGRyjllUbg4TxcdWpHw2Sq0vm67PckmqSUqg2ofwkz12yikQFh3Qo+HRNJ6LratJBis/8BD51jjPN+s0ZKc/gGfzbJbMqo6tDljpx2M/NnQLDfg09zz/oskudLB7j8Vq3nz8bB7PE82atblqPyD5ijP75UMqUaHK7powh6j/yCw4YUbEedz8iHQnParO5fH06Ek6daUuF91MfGhBPJjkNXnBk+8evIM4sz5dR5MjMx2BvJ79/v5VVroar5R/J/ElHq5VSZYgfuQxxZe2JkbmU9ZdLC8ks5w2VTeXzAIAAwe/h1se6Y++u2QLAr4s/k7yv3/y3J2aAEQAQ3CLNBYHo10FAZ8pI4Gjl3QIgMyIACN3pGjmAALIO3g50cAzFHmI1K9TNgUyJPNnCfwBoH6v7HyCChywFDJyjzZw6PdLUaTKhR5khQroPZVCQKaqltjrqqqcrM8mtp44tfuyEkrtqUhwK2V52ktQkzz1H8rx/QnJzPBnVxbfnNSa+d304fe3euC57xQUA) format('woff2');font-weight:100 900;unicode-range:U+2190,U+2192,U+21BA,U+21BB,U+23F8,U+25B2,U+25B4,U+25B6,U+25B8,U+25BA,U+25BC,U+25BE,U+25C0,U+25C2,U+25C4,U+2713,U+2714,U+2715,U+2716,U+2717,U+27F2,U+27F3,U+27F6,U+E100,U+E101,U+1F50A}   /* pause, sound and arrow keys drawn in blocks for this game */
   @font-face{ font-family:'Sedgwick Ave Display'; font-style:normal; font-weight:400; font-display:block;
     src:url(data:font/woff2;base64,%%FONT_SEDGWICK%%) format('woff2'); }
   /* The painted title (titlescene.js adds .art to #ovTitle only when the painted street is in use; the plain street keeps the card and
@@ -217,8 +218,8 @@
   <div id="loading" role="status">LOADING\u2026</div>
   <canvas id="view" width="853" height="1844"></canvas>
   <div class="sideBtns">
-    <button id="btnPause" aria-label="Pause">\u23F8</button>
-    <button id="btnMute" aria-label="Mute sound">\uD83D\uDD0A</button>
+    <button id="btnPause" aria-label="Pause">⏸</button>
+    <button id="btnMute" aria-label="Mute sound"></button>
   </div>
   <div id="stick" aria-hidden="true"><i></i></div>
 
