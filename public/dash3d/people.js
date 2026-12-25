@@ -43,7 +43,12 @@ export class Folk {
     }
   }
   /** people are solid to you (not to him: he shoves past), softly, so you slide round them and never stick */
-  push(you, r) { for (const p of this.list) { const dx = you.x - p.x, dz = you.z - p.z, d = Math.hypot(dx, dz), m = r + NPC_R; if (d < m && d > 1e-4) { you.x += dx / d * (m - d); you.z += dz / d * (m - d); } } collide(you, r); }
+  /** nobody walks through anybody. vx, vz: the way you are going, so running straight at somebody slips you round them, on the side with room */
+  push(you, r, vx = 0, vz = 0) {
+    const m = r + NPC_R; for (const p of this.list) { const dx = you.x - p.x, dz = you.z - p.z, d = Math.hypot(dx, dz); if (d >= m || d < 1e-4) continue; const nx = dx / d, nz = dz / d, over = m - d; you.x += nx * over; you.z += nz * over; const v = Math.hypot(vx, vz), into = v ? -(vx * nx + vz * nz) / v : 0; if (into < 0.3) continue;
+      const ux = vx / v, uz = vz / v, off = dx * -uz + dz * ux, room = (s) => { const q = { x: p.x - uz * s * (m + 0.02), z: p.z + ux * s * (m + 0.02) }, x = q.x, z = q.z; collide(q, r); return Math.hypot(q.x - x, q.z - z) < 0.05; }; let s = off < 0 ? -1 : 1; if (!room(s) && room(-s)) s = -s;
+      you.x -= uz * s * over * 0.9; you.z += ux * s * over * 0.9; }
+    collide(you, r); }
 }
 
 // ---- drawing ----

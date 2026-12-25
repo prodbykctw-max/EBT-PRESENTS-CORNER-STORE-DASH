@@ -57,9 +57,9 @@ button,.ln{font:inherit;color:inherit;border:0;background:none;letter-spacing:.0
    perfectly square. Flat colours only. The shapes are drawn here; no image files. ---- */
 :root{--ink:#1c1a17;--paper:#f3ecd9;--tag:#ffd21f;--red:#c8281e}
 #hud,.scr,#chat,#deck .set,#stick b,#aim b{text-shadow:0 1px 0 #000,0 0 4px rgba(0,0,0,.9)}#hud,.scr{letter-spacing:.01em}
-.logo small{font:400 27px/1 "Sedgwick Ave Display",cursive;letter-spacing:0;margin:0 0 -4px -42%;color:var(--tag);transform:rotate(-5deg);text-shadow:2px 2px 0 #17150f}
-h1{color:var(--paper);background:none;-webkit-text-fill-color:currentColor;filter:none;text-shadow:3px 3px 0 var(--red),6px 7px 0 #17150f;transform:rotate(-2deg)}h1::after{content:none}
-h2{font-style:normal;letter-spacing:.01em;color:var(--ink);background:var(--tag);padding:.12em .3em .1em;margin:.02em 0 .3em 38%;transform:rotate(3deg);text-shadow:none;font-size:clamp(38px,5.6vw,74px);line-height:1;clip-path:polygon(2% 5%,51% 0,99% 4%,100% 93%,60% 100%,0 96%)}
+.logo small{font:400 27px/1 "Sedgwick Ave Display",cursive;letter-spacing:0;margin:0 0 -2px;color:var(--tag);transform:rotate(-1.5deg);text-shadow:2px 2px 0 #17150f}
+h1{color:var(--paper);background:none;-webkit-text-fill-color:currentColor;filter:none;text-shadow:3px 3px 0 var(--red),6px 7px 0 #17150f;transform:rotate(-1deg)}h1::after{content:none}
+h2{font-style:normal;letter-spacing:.01em;color:var(--ink);background:var(--tag);padding:.12em .3em .1em;margin:.02em 0 .3em;transform:rotate(1deg);text-shadow:none;font-size:clamp(38px,5.6vw,74px);line-height:1;clip-path:polygon(2% 5%,51% 0,99% 4%,100% 93%,60% 100%,0 96%)}
 #start,#retry,#resume,#go,#vr{border:0;background:none;box-shadow:none;border-radius:4px;padding:4px;filter:drop-shadow(3px 4px 0 rgba(0,0,0,.75));transform:rotate(-1.3deg)}#retry,#go{transform:rotate(.9deg)}
 #start span,#retry span,#resume span,#go span{color:var(--ink);background:var(--tag);text-shadow:none;border-radius:0;letter-spacing:.015em;font-size:31px;clip-path:polygon(0 7%,38% 2%,99% 0,100% 91%,55% 100%,1.5% 95%)}
 #start:disabled span{background:linear-gradient(90deg,var(--tag) var(--p,0%),#8d8365 var(--p,0%));color:var(--ink)}#vr{background:var(--paper);color:var(--ink);text-shadow:none;clip-path:polygon(0 4%,99% 0,100% 95%,1% 100%)}
