@@ -73,67 +73,37 @@ test('the food glow swells slowly and softly, never a flash', async () => {
 });
 test('moving is not a struggle: corners let you round, walls let you slide, and you still never end up in a shelf', () => {
   const go = (x, z, vx, vz, sec) => { const p = { x, z }, dt = 1 / 60; for (let t = 0; t < sec; t += dt) { const ox = p.x, oz = p.z; p.x += vx * dt; p.z += vz * dt; M.collide(p, M.YOU.r); M.easeBy(p, ox, oz, vx, vz, dt); for (const b of M.SOLIDS) assert.ok(!(p.x > b.x0 + 0.01 && p.x < b.x1 - 0.01 && p.z > b.z0 + 0.01 && p.z < b.z1 - 0.01), b.id); } return p; };
-  for (const off of [0.1, 0.25, 0.4]) { const f = M.FIXTURES.find((q) => q.id === 'juice'), p = go(15.8, f.z0 + off, -4.25, 0, 2); assert.ok(p.x < 13, `clips the corner by ${off}: got to ${p.x}`); }
-  const f = M.FIXTURES.find((q) => q.id === 'juice'), a = Math.PI / 4, q = go(5, f.z1 + M.YOU.r, 4.25 * Math.cos(a), -4.25 * Math.sin(a), 1); assert.ok(q.x - 5 > 3.2, 'slide ' + (q.x - 5)); const head = go(9.5, f.z1 + 1, 0, -4.25, 1.5); assert.ok(Math.abs(head.x - 9.5) < 0.1, 'straight into a shelf stays put');
+  for (const off of [-0.1, 0.05, 0.2]) { const f = M.FIXTURES.find((q) => q.id === 'juice'), p = go(15.8, f.z0 + off, -4.25, 0, 2); assert.ok(p.x < 13, `clips the corner by ${off}: got to ${p.x}`); }
+  const f = M.FIXTURES.find((q) => q.id === 'juice'), a = Math.PI / 4, q = go(5, f.z1 + M.YOU.r, 4.25 * Math.cos(a), -4.25 * Math.sin(a), 1); assert.ok(q.x - 5 > 3.2, 'slide ' + (q.x - 5)); for (const x of [9.5, f.x1 - 0.35, f.x1 - 0.6]) { const head = go(x, f.z1 + 1, 0, -4.25, 1.5); assert.ok(Math.abs(head.x - x) < 0.01, `straight into a shelf stays put, even near its end: ${x} went to ${head.x}`); }
   const r = rng(9), p = { x: 16, z: 20 }; let an = 0; for (let i = 0; i < 40000; i++) { if (i % 30 === 0) an = r() * 6.283; const ox = p.x, oz = p.z, vx = Math.cos(an) * 4.25, vz = Math.sin(an) * 4.25; p.x += vx / 60; p.z += vz / 60; M.collide(p, M.YOU.r); M.easeBy(p, ox, oz, vx, vz, 1 / 60); assert.ok(Math.hypot(p.x - ox, p.z - oz) < 0.08); for (const b of M.SOLIDS) assert.ok(!(p.x > b.x0 + 0.01 && p.x < b.x1 - 0.01 && p.z > b.z0 + 0.01 && p.z < b.z1 - 0.01)); }
 });
-// a player with thumbs: script(t, s) gives { a, m } for the RUN stick (a: + = right) and turn (-1..1, + = right) for the TURN stick
-const walk = async (x, z, yaw, sec, script, dt = 1 / 60) => {
-  const { Corner } = await import('../public/dash3d/corner.js'); const c = new Corner(), s = { x, z, yaw, speed: 0, rate: 0, log: [], c }; let vx = 0, vz = 0;
-  for (let t = 0; t < sec; t += dt) {
-    const q = { a: 0, m: 0, turn: 0, ...script(t, s) }; s.rate += (q.turn * 1.95 - s.rate) * Math.min(1, dt * (q.turn ? 18 : 28)); s.yaw -= s.rate * dt;
-    const o = c.step(dt, { x: s.x, z: s.z, yaw: s.yaw, rate: -s.rate, turning: !!q.turn, thumb: true, a: q.a, m: q.m, speed: s.speed, keep: q.keep }); if (c.to !== null) s.rate = 0; s.yaw = o.yaw;
-    const h = o.way - q.a, sp = q.m * M.YOU.run, k = 1 - Math.exp(-dt * 22); vx += (-Math.sin(h) * sp - vx) * k; vz += (-Math.cos(h) * sp - vz) * k; const ox = s.x, oz = s.z; s.x += vx * dt; s.z += vz * dt; M.collide(s, M.YOU.r); M.easeBy(s, ox, oz, -Math.sin(h) * sp, -Math.cos(h) * sp, dt); s.speed = Math.hypot(s.x - ox, s.z - oz) / dt; s.log.push([t, s.x, s.z, s.yaw, s.speed]);
-  } return s;
-};
-const near = (a, b, e, m) => assert.ok(Math.abs(a - b) < e, `${m}: ${a} not ${b}`), HALF = Math.PI / 2;
-test('a corner finishes itself: a short turn while running ends square in the aisle, either way', async () => {
-  // up the middle, a 0.3 s turn as the aisle opens (juice/snacks, z 9.1 to 10.9), then hands off
-  for (const [side, hold] of [[-1, 0.25], [-1, 0.35], [1, 0.3]]) { const s = await walk(16, 14, 0, 2.6, (t, s) => ({ m: 1, turn: s.go = s.go ?? (s.z < 11 ? t : undefined), ...(s.go !== undefined && t < s.go + hold ? { turn: side } : { turn: 0 }) })); near(s.yaw, -side * HALF, 0.004, `turn ${side} for ${hold}`); assert.ok(side > 0 || s.x < 13, 'ran on down the aisle, x ' + s.x); }
+// the two hands (stick.js)
+const { MoveStick, LookDrag, LOOK, MOVE } = await import('../public/dash3d/stick.js'), RAD = Math.PI / 180;
+const SEEN = [[0, 'ahead'], [45, 'ahead-right'], [90, 'right'], [135, 'back-right'], [180, 'back'], [-135, 'back-left'], [-90, 'left'], [-45, 'ahead-left']];
+test('moving never looks: nothing in the game turns the view but a finger, a key, a controller, a mouse, or somebody you talk to', () => {
+  const src = readFileSync(new URL('../public/dash3d/main.js', import.meta.url), 'utf8'), sets = [...src.matchAll(/S\.yaw\s*[-+]?=(?!=)[^;]*/g)].map((m) => m[0].trim()).sort();
+  assert.deepEqual(sets, ['S.yaw += o.yaw', 'S.yaw += q * e', 'S.yaw -= dx * k', 'S.yaw -= rate.x * dt'], 'a new line turns the view: is that a hand on the look control?'); assert.ok(!/corner\.js|new Corner/.test(src), 'the view that turned itself is gone');
+  const steer = src.slice(src.indexOf('function steer(dt)'), src.indexOf('function gamepad()')); assert.ok(!/stick|speed\b.*pitch|S\.you/.test(steer), 'turning does not know that you are moving');
 });
-test('a small turn, or one into a shelf, comes back to straight; standing still or looking at food nothing moves', async () => {
-  let s = await walk(4, 10, -HALF, 1.6, (t) => ({ m: 1, turn: t > 0.3 && t < 0.42 ? 1 : 0 })); near(s.yaw, -HALF, 0.004, 'nudge'); s = await walk(4, 10, -HALF, 1.8, (t) => ({ m: 1, turn: t > 0.3 && t < 0.75 ? 1 : 0 })); near(s.yaw, -HALF, 0.004, 'into the shelf');
-  s = await walk(8, 10, -HALF, 1.5, (t) => ({ turn: t < 0.3 ? 1 : 0 })); assert.ok(Math.abs(s.yaw + HALF) > 0.3, 'standing, the view is yours'); s = await walk(8, 10, -HALF, 1, (t) => ({ m: 1, keep: true, turn: t < 0.4 ? -1 : 0 })); assert.ok(Math.abs(s.yaw + HALF) > 0.3, 'going to the food you turned to');
-  s = await walk(16, 26, 0, 2, () => ({ m: 1 })); near(s.yaw, 0, 1e-12, 'square and no turn: the view never moves'); s = await walk(16, 26, 0.5, 0.8, () => ({ m: 0 })); near(s.yaw, 0.5, 1e-12, 'standing'); s = await walk(16, 26, 0.5, 2, () => ({ m: 1 })); near(s.yaw, 0, 0.004, 'left crooked after food or a talk: running squares up');
+test('looking is one for one: the same finger travel is the same turn, fast or slow, and it stops with the finger', () => {
+  const swipe = (n, px) => { const l = new LookDrag(); l.drag(0.5, 0); let y = 0; for (let i = 0; i < n; i++) y += l.drag(px / n, 0).yaw; return y; }; for (const n of [4, 12, 60]) assert.ok(Math.abs(swipe(n, 120) + 120 * LOOK.px) < 1e-9, n + ' steps'); assert.ok(Math.abs(swipe(10, -120) - 120 * LOOK.px) < 1e-9, 'and back the other way');
+  const deg = 137 * LOOK.px / RAD; assert.ok(deg > 85 && deg < 95, 'a quarter turn is one swipe: ' + deg); const l = new LookDrag(); assert.deepEqual(l.drag(0, 0), { yaw: 0, pitch: 0 }); assert.ok(Math.abs(new LookDrag().drag(14, 0).yaw) <= LOOK.first * LOOK.px + 1e-12, 'no jump when a drag begins');
 });
-const SEEN = [[0, 'up'], [45, 'up-right'], [90, 'right'], [135, 'down-right'], [180, 'down'], [-135, 'down-left'], [-90, 'left'], [-45, 'up-left']], RAD = Math.PI / 180;
-test('8 ways: every push goes exactly that way at full speed, at once, and the view ends up facing it (a slant keeps facing ahead)', async () => {
-  // the open floor in front of the registers, facing each of the four walls
-  for (const yaw of [0, HALF, -HALF, Math.PI]) for (const [deg, name] of SEEN) { const a = deg * RAD, s = await walk(16, 26, yaw, 0.45, () => ({ m: 1, a })), h = yaw - a, d = Math.hypot(s.x - 16, s.z - 26), way = Math.atan2(16 - s.x, 26 - s.z);
-    if (d < 1.4) { assert.fail(`${name} facing ${yaw}: only went ${d}`); } assert.ok(Math.abs(Math.atan2(Math.sin(way - h), Math.cos(way - h))) < 0.02, `${name}: went ${way / RAD}, pushed ${h / RAD}`); }
-  for (const [deg, turn] of [[0, 0], [45, 0], [-45, 0], [90, -90], [-90, 90], [180, 180], [135, 180], [-135, 180]]) { const s = await walk(16, 26, 0, 1.3, (t) => ({ m: 1, a: t < 0.3 ? deg * RAD : deg * RAD })), e = s.yaw - turn * RAD; near(Math.cos(e), 1, 1e-4, `pushed ${deg}, faces ${s.yaw / RAD}`); }
+test('a sideways swipe with a thumb\'s natural arc stays level; a real up or down swipe tilts', () => {
+  const l = new LookDrag(); let p = 0, y = 0; for (let i = 0; i < 30; i++) { const a = -0.35 + i / 30 * 0.7, o = l.drag(Math.cos(a) * 5, Math.sin(a) * 5); p += o.pitch; y += o.yaw; } assert.ok(Math.abs(p) < 0.02, 'tilted ' + p / RAD); assert.ok(y < -1.4); const u = new LookDrag(); let q = 0; for (let i = 0; i < 20; i++) q += u.drag(0.6, -5).pitch; assert.ok(q > 0.6, 'looks up ' + q);
 });
-test('after a side, ahead is where you face: hold it or bring the thumb back up and you run straight on; push again to turn again', async () => {
-  for (const back of [[-HALF], [-HALF / 2, 0]]) { const s = await walk(16, 10, 0, 3, (t) => ({ m: 1, a: t < 1 ? -HALF : back[Math.min(back.length - 1, Math.floor((t - 1) / 0.08))] })); near(s.yaw, HALF, 0.004, 'faces left'); near(s.z, 10, 0.3, 'straight on'); assert.ok(s.x < 6, 'x ' + s.x); }
-  const s = await walk(16, 27, 0, 2.4, (t) => ({ m: t > 0.8 && t < 0.9 ? 0 : 1, a: -HALF })); near(Math.cos(s.yaw - Math.PI), 1, 1e-4, 'left, lift, left = turned round');
-  const u = await walk(16, 27, 0, 2.4, (t) => ({ m: 1, a: t < 0.8 ? -HALF : t < 0.95 ? 0 : HALF })); near(u.yaw, 0, 0.004, 'left, then right = as you were');
-});
-test('a small push only steps that way: it never turns you', async () => { for (const [deg] of SEEN) { const s = await walk(16, 26, 0, 0.8, () => ({ m: 0.5, a: deg * RAD })); near(s.yaw, 0, 1e-12, 'pushed ' + deg); } });
-test('one thumb walks the store: left as the aisle opens and you are running down it; into a shelf, you face it', async () => {
-  let s = await walk(16, 13.4, 0, 2.2, (t, s) => ({ m: 1, a: s.z < 10.4 || s.on ? (s.on = 1, -HALF) : 0 })); near(s.yaw, HALF, 0.004, 'left'); assert.ok(s.x < 12.5, 'down the aisle: ' + s.x); near(s.z, 10, 0.9, 'in the aisle');
-  s = await walk(8, 10, -HALF, 1.5, (t) => ({ m: 1, a: t > 0.3 ? -HALF : 0 })); near(s.yaw, 0, 0.004, 'faces the shelf'); near(s.x, 9.2, 0.35, 'and stays there');
-  s = await walk(8, 10, -HALF, 1, () => ({ m: 1, a: -HALF / 2 })); near(s.yaw, -HALF, 1e-9, 'a slant along a shelf keeps you facing ahead'); assert.ok(s.x > 10.8, 'and slides along it: ' + s.x);
-  s = await walk(16, 10, 0, 1.7, (t) => ({ m: 1, a: -HALF, turn: t < 0.35 ? -1 : 0 })); near(s.yaw, HALF, 0.004, 'both thumbs into one corner is one corner');
-});
-test('the view comes round smoothly: never faster than 340 degrees a second, never past the mark', async () => {
-  for (const [a, end] of [[-HALF, HALF], [Math.PI, -Math.PI]]) { const s = await walk(16, 20, 0, 2.2, () => ({ m: 1, a })); let top = 0, over = 0; for (let i = 1; i < s.log.length; i++) { top = Math.max(top, Math.abs(s.log[i][3] - s.log[i - 1][3]) * 60); over = Math.max(over, (s.log[i][3] - end) * Math.sign(end)); } near(s.yaw, end, 0.004, 'end'); assert.ok(top < 340 * RAD, 'top ' + top / RAD); assert.ok(over < 0.001, 'over ' + over); }
-});
-test('any thumbs at all: never inside a shelf, never a broken number', async () => { const r = rng(4); let q = {}; const s = await walk(16, 20, 0, 400, (t) => { if (r() < 0.04) q = { m: r(), a: (r() - 0.5) * 6.28, turn: r() < 0.3 ? r() * 2 - 1 : 0, keep: r() < 0.1 }; return q; }); for (const [, x, z, y] of s.log) { assert.ok(Number.isFinite(y)); for (const b of M.SOLIDS) assert.ok(!(x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1)); } });
 // a real thumb: leans, wobbles and shakes. px from where it landed, 60 readings a second
-const thumbRun = async (lean, sec = 6, reach = 48, seed = 5) => { const { RunStick } = await import('../public/dash3d/corner.js'), r = rng(seed), k = new RunStick(), out = []; let jx = 0, jy = 0; for (let t = 0; t < sec; t += 1 / 60) { jx += (r() - 0.5) * 4 - jx * 0.1; jy += (r() - 0.5) * 4 - jy * 0.1; const g = Math.min(1, t / 0.12), a = lean + Math.min(0.17, 10 / reach) * Math.sin(t * 2.1);   // a thumb wanders in millimetres, about 2 either way
+const thumbRun = async (lean, sec = 6, reach = 48, seed = 5) => { const r = rng(seed), k = new MoveStick(), out = []; let jx = 0, jy = 0; for (let t = 0; t < sec; t += 1 / 60) { jx += (r() - 0.5) * 4 - jx * 0.1; jy += (r() - 0.5) * 4 - jy * 0.1; const g = Math.min(1, t / 0.12), a = lean + Math.min(0.17, 10 / reach) * Math.sin(t * 2.1);   // a thumb wanders in millimetres, about 2 either way
      k.read(Math.sin(a) * reach * g + jx, -Math.cos(a) * reach * g + jy, 1 / 60); out.push({ t, a: k.a, m: k.m }); } return out; };
 test('a leaning, shaking thumb still runs dead straight at full speed, near or far out', async () => {
   for (const lean of [-0.38, -0.2, 0, 0.2, 0.38]) for (const reach of [38, 48, 110]) for (const seed of [1, 2, 3]) { const o = await thumbRun(lean, 6, reach, seed), on = o.filter((q) => q.t > 0.15); assert.ok(on.every((q) => q.m === 1), `lean ${lean} reach ${reach}: dropped out of the run`); const off = on.filter((q) => q.a).length / on.length; assert.ok(off < 0.02, `lean ${lean} reach ${reach} seed ${seed}: crooked ${(off * 100).toFixed(1)}% of the time`); }
 });
-const stickGo = async (pts) => { const { RunStick } = await import('../public/dash3d/corner.js'), k = new RunStick(), r = []; let [x, y] = [0, 0]; for (const [tx, ty] of pts) { const x0 = x, y0 = y; for (let i = 1; i <= 8; i++) { x = x0 + (tx - x0) * i / 8; y = y0 + (ty - y0) * i / 8; k.read(x, y); } r.push(k.m ? Math.round(k.a / RAD) : null); } return r; };
+const stickGo = async (pts) => { const k = new MoveStick(), r = []; let [x, y] = [0, 0]; for (const [tx, ty] of pts) { const x0 = x, y0 = y; for (let i = 1; i <= 8; i++) { x = x0 + (tx - x0) * i / 8; y = y0 + (ty - y0) * i / 8; k.read(x, y); } r.push(k.m ? Math.round(k.a / RAD) : null); } return r; };
 test('the stick: 8 clean directions from the middle and round the rim, never two at once, never flickering', async () => {
   for (const [deg] of SEEN) for (const off of [-12, 0, 12]) for (const r of [30, 60]) { const a = (deg + off) * RAD; assert.deepEqual(await stickGo([[Math.sin(a) * r, -Math.cos(a) * r]]), [deg === -180 ? 180 : deg], `${deg} off by ${off} at ${r}`); }
   assert.deepEqual(await stickGo(SEEN.map(([d]) => [Math.sin(d * RAD) * 45, -Math.cos(d * RAD) * 45])), SEEN.map(([d]) => d), 'round the rim');
   assert.deepEqual(await stickGo([[0, -100], [-50, -80], [-90, -60]]), [0, -45, -90], 'far out a short slide is enough'); assert.deepEqual(await stickGo([[0, -100], [0, -40], [0, -15]]), [0, 0, 0], 'easing off is never the other way'); assert.deepEqual(await stickGo([[0, -100], [0, -3]]), [0, null], 'back where it landed = stop'); assert.deepEqual(await stickGo([[0, -60], [0, 40]]), [0, 180], 'up to down');
-  const { RunStick } = await import('../public/dash3d/corner.js'); for (const edge of [32, 66, 114, 148]) { const k = new RunStick(); let n = 0, was = null; for (let i = 0; i < 200; i++) { const a = (edge + (i % 2 ? 4 : -4)) * RAD; k.read(Math.sin(a) * 45, -Math.cos(a) * 45); if (was !== null && k.a !== was) n++; was = k.a; } assert.ok(n <= 1, `flickers at ${edge}: ${n}`); }
-});
-test('early or late for the corner: you still take it, at once', async () => {
-  for (const z of [11.9, 11.4, 10.8, 10, 9.4, 9, 8.7, 8.4]) { const s = await walk(16, 14.5, 0, 2.6, (t, s) => ({ m: 1, a: s.z < z || s.on ? (s.on = 1, -HALF) : 0 })); near(s.yaw, HALF, 0.004, 'from ' + z); near(s.z, 10, 0.95, 'in the aisle, from ' + z); assert.ok(s.x < 13, `from ${z}: x ${s.x}`); }
+  for (const edge of [32, 66, 114, 148]) { const k = new MoveStick(); let n = 0, was = null; for (let i = 0; i < 200; i++) { const a = (edge + (i % 2 ? 4 : -4)) * RAD; k.read(Math.sin(a) * 45, -Math.cos(a) * 45); if (was !== null && k.a !== was) n++; was = k.a; } assert.ok(n <= 1, `flickers at ${edge}: ${n}`); }
 });
 test('running dead straight never gets you stuck on a customer', () => {
   const f = new P.Folk(), you = {}; for (const p of f.list) { if (!(p.x > 3 && p.x < 28 && p.z > 1.5)) continue; for (const off of [0, 0.05, -0.05, 0.2]) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
