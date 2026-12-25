@@ -994,7 +994,7 @@ function titleAssemble(){
   var tl=GS.timeline({onComplete:finish});
   tl.to(ld,{opacity:0,duration:0.55,ease:"power1.inOut",onComplete:function(){ ld.style.display="none"; }},0)   // the plate comes up out of black
     .to(card,{opacity:1,scale:1,rotation:0,duration:0.5,ease:"back.out(1.9)"},0.35)                             // the frame slams in
-    .fromTo(eye,{y:-10,letterSpacing:"0.7em"},{opacity:0.9,y:0,letterSpacing:"0.22em",duration:0.4,ease:"power2.out"},0.85)   // EBT PRESENTS
+    .fromTo(eye,{y:-10,letterSpacing:".03em"},{opacity:0.9,y:0,letterSpacing:".03em",duration:0.4,ease:"power2.out"},0.85)   // EBT PRESENTS
     .fromTo(letters,{y:-46,opacity:0},{y:0,opacity:1,duration:0.45,ease:"bounce.out",stagger:0.035},1.15)        // CORNER STORE drops in
     .fromTo(dash,{scale:2.6,opacity:0,y:-6},{scale:1,opacity:1,y:0,duration:0.32,ease:"back.out(2.2)"},1.7)      // DASH
     .fromTo(btn,{scale:0.3,opacity:0},{scale:1,opacity:1,duration:0.4,ease:"back.out(2.4)"},2.0)                 // TAP TO START
@@ -1227,7 +1227,7 @@ function driveAvailable(){ return /^https?:$/.test(location.protocol) && !/[?&]n
 function driveCover(mount){
   var c=document.createElement("div");
   c.setAttribute("style","position:fixed;inset:0;z-index:60;background:#101318;display:grid;place-content:center;text-align:center;color:#fff;font-family:system-ui,-apple-system,'Segoe UI',sans-serif");
-  c.innerHTML='<div style="display:grid;gap:8px"><b style="font:900 34px/1 system-ui,sans-serif;letter-spacing:.12em;color:#ffd400">AUBURN AVE</b><span style="opacity:.75">Get to the corner store</span>'
+  c.innerHTML='<div style="display:grid;gap:8px"><b style="font:900 34px/1 system-ui,sans-serif;letter-spacing:.03em;color:#ffd400">AUBURN AVE</b><span style="opacity:.75">Get to the corner store</span>'
     +'<i style="display:block;height:5px;width:5%;background:#ffd400;border-radius:3px;margin:8px auto 0;max-width:260px"></i></div>';
   document.body.appendChild(c);
   var ready=!MOTION, styled=false;
@@ -2235,7 +2235,7 @@ function drawThreat(dt){
     threatEl.style.cssText="position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;background:radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(200,20,30,.55) 100%)";
     document.body.appendChild(threatEl);
     outsideEl=document.createElement("div"); outsideEl.setAttribute("aria-hidden","true");
-    outsideEl.style.cssText="position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:5;display:none;align-items:center;gap:8px;padding:5px 12px 5px 5px;border-radius:24px;background:rgba(10,12,18,.82);border:2px solid #d62634;color:#fff;font:900 15px/1 ui-monospace,Menlo,monospace;letter-spacing:.04em;pointer-events:none;white-space:nowrap";
+    outsideEl.style.cssText="position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:5;display:none;align-items:center;gap:8px;padding:5px 12px 5px 5px;border-radius:15px 11px 17px 10px;background:rgba(10,12,18,.82);border:2px solid #d62634;color:#fff;font:900 15px/1 ui-monospace,Menlo,monospace;letter-spacing:.04em;pointer-events:none;white-space:nowrap";
     // his head is the drive's race-bar icon (next to drive.js, wherever this copy loads the drive from)
     outsideEl.innerHTML='<i style="width:34px;height:34px;border-radius:50%;background:url('+DRIVE_URL.replace(/drive\.js$/,"heads.png")+') 100% 0/200% 100% no-repeat"></i><span></span>';
     document.body.appendChild(outsideEl);

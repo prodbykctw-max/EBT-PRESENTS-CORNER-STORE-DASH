@@ -5,7 +5,7 @@
 .drive-root canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .drive-hud { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 8px; pointer-events: none; }
 .drive-box { background: rgba(10, 12, 16, .72); border: 1px solid rgba(255, 255, 255, .12); border-radius: 10px; padding: 6px 12px; min-width: 76px; text-align: center; backdrop-filter: blur(6px); }
-.drive-box span { display: block; font-size: 10px; letter-spacing: .14em; opacity: .65; }
+.drive-box span { display: block; font-size: 10px; letter-spacing: .03em; opacity: .65; }
 .drive-box b { font-size: 20px; font-variant-numeric: tabular-nums; }
 .drive-box .low { color: #ff4d4d; }
 .drive-box.wx b { font-size: 14px; }
@@ -13,7 +13,7 @@
 .drive-msg.on { opacity: 1; transform: scale(1); }
 .drive-msg.busted { color: #fff; text-shadow: 0 4px 0 #000, 0 0 22px #2a5cff, 0 0 38px #2a5cff; }
 .drive-busted { position: absolute; inset: 0; display: grid; place-content: center; gap: 14px; padding: 16px; text-align: center; color: #fff; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; background: rgba(8, 10, 16, .74); animation: drive-busted-in .35s ease-out; z-index: 5; }
-.drive-busted h2 { margin: 0; font: 900 clamp(44px, 12vw, 88px)/1 system-ui, sans-serif; letter-spacing: .05em; text-shadow: 0 4px 0 #000, 0 0 22px #2a5cff, 0 0 38px #2a5cff; }
+.drive-busted h2 { margin: 0; font: 900 clamp(44px, 12vw, 88px)/1 system-ui, sans-serif; letter-spacing: .02em; text-shadow: 0 4px 0 #000, 0 0 22px #2a5cff, 0 0 38px #2a5cff; }
 .drive-busted p { margin: 0; font-size: 18px; opacity: .85; }
 .drive-busted button { justify-self: center; margin-top: 8px; padding: 14px 30px; border: 0; border-radius: 12px; background: #ffd400; color: #111; font: 800 20px system-ui, sans-serif; cursor: pointer; }
 @keyframes drive-busted-in { from { opacity: 0; } to { opacity: 1; } }
@@ -29,7 +29,7 @@
 .drive-veil { position: absolute; inset: 0; z-index: 30; background: #000; opacity: 0; transition: opacity .3s ease-in-out; }
 .drive-veil.on { opacity: 1; }
 .drive-root.gs .drive-veil { transition: none; }
-.drive-loading b { font: 900 34px/1 system-ui, sans-serif; letter-spacing: .12em; color: #ffd400; }
+.drive-loading b { font: 900 34px/1 system-ui, sans-serif; letter-spacing: .03em; color: #ffd400; }
 .drive-loading span { opacity: .75; }
 .drive-loading i { display: block; height: 5px; width: 0; background: #ffd400; border-radius: 3px; transition: width .2s; margin: 8px auto 0; max-width: 260px; }
 @media (max-width: 560px) { .drive-hud { top: 52px; } }
@@ -54,7 +54,7 @@
 .drive-pedals { right: max(14px, env(safe-area-inset-right)); flex-wrap: wrap; justify-content: flex-end; width: 196px; }
 .drive-pad .dp { position: relative; border-radius: 50%; border: 3px solid rgba(255,255,255,.92); background: rgba(12,14,20,.55);
   box-shadow: 0 0 0 2px rgba(0,0,0,.35), inset 0 0 0 4px rgba(0,0,0,.25); color: #fff; touch-action: none; display: grid; place-content: center;
-  font: 900 14px/1 system-ui, sans-serif; letter-spacing: .05em; transition: transform .06s, background .06s; }
+  font: 900 14px/1 system-ui, sans-serif; letter-spacing: .02em; transition: transform .06s, background .06s; }
 .drive-pad .dp::after { content: ''; position: absolute; inset: 6px; border-radius: 50%; border: 2px dashed rgba(255,255,255,.35); pointer-events: none; }
 .drive-pad .dp.on { background: rgba(255,212,0,.55); transform: scale(.94); }
 .drive-pad .dp svg { width: 34px; height: 34px; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
@@ -82,7 +82,7 @@
   .drive-pedals .gas { width: 84px; height: 84px; }
   .drive-box { min-width: 0; padding: 4px 7px; }
   .drive-box b { font-size: 15px; white-space: nowrap; }
-  .drive-box span { font-size: 9px; letter-spacing: .08em; }
+  .drive-box span { font-size: 9px; letter-spacing: .02em; }
 }
 /* pause: a ❚❚ button top-right, and a dimmed card with RESUME / SKIP DRIVE */
 .drive-pausebtn { position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); width: 44px; height: 40px; border-radius: 10px;
@@ -90,7 +90,7 @@
 .drive-pausebtn i { width: 5px; height: 16px; border-radius: 2px; background: #fff; }
 .drive-paused { position: absolute; inset: 0; z-index: 6; display: grid; place-content: center; gap: 14px; text-align: center; background: rgba(8,10,16,.66); }
 .drive-paused[hidden] { display: none; }
-.drive-paused b { font: 900 clamp(34px, 9vw, 60px)/1 system-ui, sans-serif; letter-spacing: .08em; color: #ffd400; text-shadow: 0 4px 0 #000; margin-bottom: 6px; }
+.drive-paused b { font: 900 clamp(34px, 9vw, 60px)/1 system-ui, sans-serif; letter-spacing: .02em; color: #ffd400; text-shadow: 0 4px 0 #000; margin-bottom: 6px; }
 .drive-paused button { justify-self: center; min-width: 200px; padding: 14px 24px; border-radius: 12px; border: 0; background: #ffd400; color: #111; font: 800 18px system-ui, sans-serif; cursor: pointer; }
 .drive-paused button.alt { background: rgba(255,255,255,.14); color: #fff; font-size: 15px; }
 .drive-root.is-paused .drive-pad, .drive-root.is-paused .drive-pausebtn { visibility: hidden; }
@@ -109,7 +109,7 @@
 .drive-race { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 70px); left: 50%; transform: translateX(-50%); width: min(80vw, 440px); height: 40px; pointer-events: none; z-index: 2; }
 .drive-race[hidden] { display: none; }
 .drive-race .track { position: absolute; left: 16px; right: 44px; top: 24px; height: 7px; border-radius: 4px; background: rgba(10, 12, 16, .72); border: 1px solid rgba(255, 255, 255, .25); }
-.drive-race .flag { position: absolute; left: 100%; top: 50%; transform: translate(4px, -50%); font: 900 9px/1 system-ui, sans-serif; letter-spacing: .08em; color: #101318; background: #ffd400; padding: 3px 4px; border-radius: 3px; }
+.drive-race .flag { position: absolute; left: 100%; top: 50%; transform: translate(4px, -50%); font: 900 9px/1 system-ui, sans-serif; letter-spacing: .02em; color: #101318; background: #ffd400; padding: 3px 4px; border-radius: 3px; }
 .drive-race .hd { position: absolute; top: 50%; width: 30px; height: 30px; transform: translate(-50%, -50%); background: url(heads.png) 0 0 / 200% 100% no-repeat; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .7)); }
 .drive-race .hd.him { background-position: 100% 0; width: 33px; height: 33px; }
 .drive-race .gap { position: absolute; right: 44px; top: 0; font: 900 13px/1 system-ui, sans-serif; color: #fff; text-shadow: 0 2px 4px #000; font-variant-numeric: tabular-nums; }
@@ -125,7 +125,7 @@
 .drive-root.real .rb-cell, .drive-root.real .drive-race { background: rgba(10, 12, 16, .78); border-radius: 10px; border-left: 3px solid #ff6a1a; }   /* (no backdrop blur: it is redone every frame over the WebGL canvas for next to no change to the look) */
 .drive-root.real .rb-cell { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column-reverse; align-items: center; justify-content: center; padding: 5px 8px; }
 .drive-root.real .drive-row2 .rb-cell { flex: 0 0 auto; padding: 5px 9px; }
-.drive-root.real .rb-cell span { font-size: 9px; line-height: 1.2; letter-spacing: .14em; color: #ff6a1a; white-space: nowrap; }
+.drive-root.real .rb-cell span { font-size: 9px; line-height: 1.2; letter-spacing: .03em; color: #ff6a1a; white-space: nowrap; }
 .drive-root.real .rb-cell b { font: 800 22px/1.1 "HelveticaNeue-CondensedBold", "Roboto Condensed", sans-serif-condensed, "Bahnschrift SemiBold Condensed", "Arial Narrow", system-ui, sans-serif; font-stretch: condensed; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .drive-root.real .rb-cell.tok b { color: #ffd400; }
 /* row 2: EBT is as wide as its number; the race strip, SPEED and STORE share the rest in fixed proportions, so no cell's width follows its digits
@@ -156,7 +156,7 @@
   .drive-root.real .rb-cell b { font-size: 18px; }
   .drive-root.real .rb-cell { padding: 4px 6px; }
   .drive-root.real .drive-row2 .rb-cell { padding: 4px 7px; }
-  .drive-root.real .rb-cell span { font-size: 8.5px; letter-spacing: .1em; }
+  .drive-root.real .rb-cell span { font-size: 8.5px; letter-spacing: .02em; }
   .drive-root.real .drive-race { min-height: 42px; }
   .drive-root.real .drive-race .track { top: 25px; }
 }
@@ -176,13 +176,13 @@
   background: rgba(245,197,24,.85); box-shadow: 0 2px 8px rgba(0,0,0,.4); }
 
 /* the EBT count's label is a small gold E.B.T card (the pink stripe, navy lettering) to match the token cards on the road */
-.drive-box.tok span, .drive-root.real .rb-cell.tok span { display: inline-block; font: 900 9px/1 "Arial Black", "Helvetica Neue", Arial, sans-serif; letter-spacing: .06em; color: #1E2340; background: linear-gradient(#E85D9E 0 22%, #F5C518 22%); border: 1px solid #1E2340; border-radius: 3px; padding: 5px 4px 2px; margin-bottom: 1px; }
+.drive-box.tok span, .drive-root.real .rb-cell.tok span { display: inline-block; font: 900 9px/1 "Arial Black", "Helvetica Neue", Arial, sans-serif; letter-spacing: .02em; color: #1E2340; background: linear-gradient(#E85D9E 0 22%, #F5C518 22%); border: 1px solid #1E2340; border-radius: 3px; padding: 5px 4px 2px; margin-bottom: 1px; }
 
 /* The opening flyover (drive.js "the opening flyover"): the HUD, the hint and the buttons are held off until it ends, then fade in; TAP TO SKIP sits at the bottom. */
 .drive-root.flyin .drive-rhud, .drive-root.flyin .drive-hud, .drive-root.flyin .drive-race, .drive-root.flyin .drive-light, .drive-root.flyin .drive-skip, .drive-root.flyin .drive-pausebtn { transition: opacity .4s ease; }   /* (only while it fades in; the hint is GSAP's) */
 .drive-root.flying .drive-rhud, .drive-root.flying .drive-hud, .drive-root.flying .drive-race, .drive-root.flying .drive-light, .drive-root.flying .drive-hint,
 .drive-root.flying .drive-msg, .drive-root.flying .drive-pop, .drive-root.flying .drive-skip, .drive-root.flying .drive-pausebtn { opacity: 0 !important; pointer-events: none; }
-.drive-flyskip { position: absolute; left: 0; right: 0; bottom: max(26px, calc(env(safe-area-inset-bottom) + 18px)); z-index: 2; text-align: center; pointer-events: none; font: 800 13px system-ui, sans-serif; letter-spacing: .16em; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.7); opacity: .85; }
+.drive-flyskip { position: absolute; left: 0; right: 0; bottom: max(26px, calc(env(safe-area-inset-bottom) + 18px)); z-index: 2; text-align: center; pointer-events: none; font: 800 13px system-ui, sans-serif; letter-spacing: .03em; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.7); opacity: .85; }
 /* keyboard focus ring for the drive's buttons (keyboard only; mouse and touch look the same) */
 .drive-skip:focus-visible, .drive-pausebtn:focus-visible, .drive-paused button:focus-visible, .drive-busted button:focus-visible { outline: 3px solid #ffd400; outline-offset: 3px; }
 /* reduced motion: the +25 pop and the message fade in place instead of flying up / scaling (the JS tweens are already off when it is set) */
