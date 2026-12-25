@@ -102,7 +102,8 @@ export function easeBy(p, ox, oz, vx, vz, dt, r = YOU.r) {
   const sp = Math.hypot(vx, vz), want = sp * dt; if (sp < 0.8 || dt <= 0) return p; const mx = p.x - ox, mz = p.z - oz, got = Math.hypot(mx, mz), ux = vx / sp, uz = vz / sp;
   if (got > want * 0.93 || open(ox + ux * 0.12, oz + uz * 0.12, r)) return p;   // nothing in the way
   if (got > want * 0.3) { const k = want * (0.35 + 0.65 * Math.sqrt(got / want)) / got; p.x = ox + mx * k; p.z = oz + mz * k; return collide(p, r); }
-  let best = 0; for (let d = 0.08; d <= 0.72 && !best; d += 0.08) for (const s of [1, -1]) { const sx = ox - uz * d * s, sz = oz + ux * d * s; if (open(sx, sz, r) && open(sx + ux * 0.4, sz + uz * 0.4, r)) { best = s; break; } }
+  // only a shoulder on a corner slips round it (0.55 = your half width and a hand and a half): 0.72 read as drift, 0.4 stopped you dead on a shelf end when you took a corner a touch late
+  let best = 0; for (let d = 0.08; d <= 0.56 && !best; d += 0.08) for (const s of [1, -1]) { const sx = ox - uz * d * s, sz = oz + ux * d * s; if (open(sx, sz, r) && open(sx + ux * 0.4, sz + uz * 0.4, r)) { best = s; break; } }
   if (best) { p.x = ox - uz * best * want * 0.85; p.z = oz + ux * best * want * 0.85; collide(p, r); } return p;
 }
 /** does the straight line a -> b clear every box in list (grown by pad)? */
