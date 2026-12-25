@@ -38,7 +38,7 @@ body {
 
 .stats { display: flex; gap: clamp(10px, 2vw, 22px); }
 .stats div { display: grid; }
-.stats .k { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; }
+.stats .k { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: .02em; }
 .stats b { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 
 .layout {
@@ -78,7 +78,7 @@ body {
   padding: 16px;
 }
 .panel h2 {
-  font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.1em;
+  font-size: 0.78rem; text-transform: uppercase; letter-spacing: .02em;
   color: var(--muted); margin: 0 0 10px;
 }
 .panel h2 + * { margin-top: 0; }
