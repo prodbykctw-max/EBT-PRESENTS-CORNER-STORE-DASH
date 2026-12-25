@@ -1,6 +1,6 @@
 // Corner Store Dash 3D: the store in first person, one page for phone, computer and Meta Quest (vr.js). The map and the rules are map.js, the
 // building is store.js + art.js, the camcorder is post.js. Look: the "Midnight Video" reel the owner sent (Dec 22 2026), our store, our food.
-import { MoveStick, LookDrag } from './stick.js';
+import { MoveStick, TurnHand } from './stick.js';
 import * as THREE from '../drive/vendor/three.module.min.js';
 import { GLTFLoader } from '../drive/vendor/GLTFLoader.js';
 import { MeshoptDecoder } from '../drive/vendor/meshopt_decoder.module.js';
@@ -73,7 +73,7 @@ function drawBully(dt) {
 const keys = new Set(), stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, look = { id: null, x: 0, y: 0 }, edge = { x: 0 }, pad = { x: 0, y: 0, lx: 0, ly: 0, b: {} };
 // ---- the instruction card: one row a thing, worded for how you are playing ----
 const K = (t) => `<kbd>${t}</kbd>`, HOW = {
-  touch: [`${K('LEFT STICK')} MOVES YOU. SMALL PUSH = SNEAK<br>${K('DRAG')} THE RIGHT SIDE TO LOOK`, `IT GLOWS UP CLOSE. TAP ${K('GRAB')}<br>GRAB FAST = COMBO X2, X3`, `STAY OUT OF HIS RED CIRCLE<br>IT'S ON THE MAP. HE HEARS RUNNING`, `THE CASHIER TAKES E.B.T ONLY<br>TAP ${K('TALK')} NEAR PEOPLE FOR HELP`],
+  touch: [`${K('LEFT STICK')} MOVES YOU. SMALL PUSH = SNEAK<br>${K('SWIPE')} THE RIGHT SIDE = HARD TURN`, `IT GLOWS UP CLOSE. TAP ${K('GRAB')}<br>GRAB FAST = COMBO X2, X3`, `STAY OUT OF HIS RED CIRCLE<br>IT'S ON THE MAP. HE HEARS RUNNING`, `THE CASHIER TAKES E.B.T ONLY<br>TAP ${K('TALK')} NEAR PEOPLE FOR HELP`],
   desk: [`${K('W')} ${K('A')} ${K('S')} ${K('D')} RUN, HOLD ${K('SHIFT')} TO SNEAK<br>${K('MOUSE')} OR ${K('LEFT')} ${K('RIGHT')} LOOK AROUND`, `FOOD GLOWS WHEN YOU'RE CLOSE. ${K('SPACE')} OR CLICK TO GRAB<br>GRAB FAST = COMBO X2, X3`, `STAY OUT OF HIS RED CIRCLE. ${K('M')} = BIG MAP<br>HE HEARS YOU RUN`, `BRING IT ALL TO A CASHIER, PAY WITH E.B.T<br>${K('SPACE')} NEAR PEOPLE TO ASK FOR HELP. ${K('P')} = PAUSE`],
   vr: [`${K('LEFT STICK')} WALK, ${K('RIGHT STICK')} TURN<br>BARE HANDS: LEFT PINCH AND PUSH WALKS, RIGHT PINCH AND PULL TURNS`, `FOOD GLOWS WHEN YOU'RE CLOSE. REACH AND PULL THE ${K('TRIGGER')} OR PINCH`, `STAY OUT OF HIS RED CIRCLE. THE MAP IS ON YOUR LEFT WRIST<br>HE HEARS YOU RUN`, `BRING IT ALL TO A CASHIER, PAY WITH E.B.T<br>${K('A')} AND ${K('B')} ANSWER. ${K('Y')} = MENU`] };
 let howFrom = 'title', howVR = false;
@@ -93,7 +93,7 @@ const lock = () => { if (!touch && canvas.requestPointerLock) { try { const p = 
 let locked = false; document.addEventListener('pointerlockchange', () => { const was = locked; locked = document.pointerLockElement === canvas; if (was && !locked && S.state === 'play') pause(); });
 // turning with keys, a controller's right stick or a resting mouse: rate = full turn speed (radians a second), curve = finer near the middle, flat =
 // sideways pushes stay level. a turn key starts at `soft` of the speed and builds to all of it over `build` seconds, so a tap is a nudge and a
-// hold is a turn. On the phone you look by dragging (LOOK in stick.js). SPEEDS is the LOOK SPEED line on the pause screen (kept on the device)
+// hold is a turn. On the phone you turn with a swipe (TURN in stick.js). SPEEDS is the LOOK SPEED line on the pause screen (kept on the device)
 const TURN = { rate: 1.95, tilt: 0.8, curve: 1.5, ramp: 18, stop: 28, soft: 0.36, build: 0.25, flat: 0.85 }, SPEEDS = [['SLOW', 0.65], ['NORMAL', 1], ['FAST', 1.5]];
 let speedAt = 1; try { const v = localStorage.getItem('csd3d-turn'); if (v !== null && SPEEDS[+v]) speedAt = +v; } catch { /* private mode */ }
 const showSpeed = () => { $('spd').textContent = 'LOOK SPEED: ' + SPEEDS[speedAt][0]; }; showSpeed();
@@ -111,35 +111,41 @@ addEventListener('mousemove', (e) => { if (S.state !== 'play' || touch) return; 
   const u = e.clientX / innerWidth * 2 - 1; edge.x = locked || Math.abs(u) < 0.6 ? 0 : Math.sign(u) * Math.min(1, (Math.abs(u) - 0.6) / 0.32) * 0.8; });
 document.addEventListener('mouseleave', () => { edge.x = 0; });
 canvas.addEventListener('mousedown', (e) => { if (S.state !== 'play' || touch) return; if (!locked) lock(); if (e.button === 0) grab(); });
-// touch: the left side moves, the right side looks (stick.js); a short tap on the right grabs what you are aiming at. The phone's own list of
+// touch: the left side moves, the right side turns and looks (stick.js); a short tap on the right grabs what you are aiming at. The phone's own list of
 // fingers on the glass decides what is held, so a lift it never reported lets go at the next touch; the stick's middle is where the thumb
 // landed (lift or come back to it and you stop). The knob is drawn in the direction the game took, so you can see it click between the 8
-const FULL = 38, thumb = new MoveStick(), padStick = new MoveStick(), swipe = new LookDrag(), face = $('stick'), nub = face.firstElementChild;
+const FULL = 38, thumb = new MoveStick(), padStick = new MoveStick(), hand = new TurnHand(), face = $('stick'), nub = face.firstElementChild;
 const place = (el, x, y) => { const r = 66, X = Math.max(r, Math.min(innerWidth - r, x)), Y = Math.max(r, Math.min(innerHeight - r - 24, y)); el.style.cssText = `left:${X}px;top:${Y}px;right:auto;bottom:auto;opacity:1`; };
 const knob = (el, dx, dy, full) => { const k = Math.min(1, full / Math.max(1, Math.hypot(dx, dy))); el.style.transform = `translate(${dx * k}px,${dy * k}px)`; };
-function letGo(o) { o.id = null; if (o === look) return; thumb.reset(); stick.x = stick.y = 0; nub.style.transform = ''; face.style.cssText = ''; }
+function letGo(o) { o.id = null; if (o === look) { const q = hand.lift(SPEEDS[speedAt][1]); if (q && S.state === 'play') quarter(q); return; } thumb.reset(); hand.go(false); stick.x = stick.y = 0; nub.style.transform = ''; face.style.cssText = ''; }
+/** a hard turn at a run: your speed goes with you, and if you swiped a step early or late you still take the opening you meant (cornerAt in map.js) */
+function quarter(dir) {
+  const you = S.you, a = hand.way + dir * Math.PI / 2, f = [-Math.sin(a), -Math.cos(a)], n = [-Math.sin(hand.way), -Math.cos(hand.way)], v = [you.vx, you.vz]; S.corner = null;
+  if (thumb.k === 0 && Math.hypot(...v) > 1.2) { const s = M.cornerAt(you.x, you.z, f[0], f[1], n[0], n[1]); if (s) { S.corner = { x: f[0] * Math.sign(s), z: f[1] * Math.sign(s), left: Math.abs(s), wait: 0 }; return; } }
+  you.vx = -v[1] * dir; you.vz = v[0] * dir;
+}
 const letGoAll = () => { letGo(stick); letGo(look); };
 /** let go of anything whose finger is not on the glass any more */
 const held = (list) => { const on = new Set([...list].map((q) => q.identifier)); for (const o of [stick, look]) if (o.id !== null && !on.has(o.id)) letGo(o); };
-const lookFrom = (q, far = 0) => { Object.assign(look, { id: q.identifier, x: q.clientX, y: q.clientY, t: performance.now() }); swipe.start().far = far; };
+const lookFrom = (q, e, far = 0) => { Object.assign(look, { id: q.identifier, x: q.clientX, y: q.clientY, t: performance.now() }); S.keyed = false; hand.start(e.timeStamp / 1000, far); };
 canvas.addEventListener('touchstart', (e) => {
   if (S.state !== 'play') return; e.preventDefault(); held(e.touches);
   for (const q of e.changedTouches) { const id = q.identifier, x = q.clientX, y = q.clientY;
     if (x < innerWidth * 0.48) { letGo(stick); Object.assign(stick, { id, ox: x, oy: y, at: performance.now() }); place(face, x, y); }   // a new thumb always takes over
-    else lookFrom(q); }
+    else lookFrom(q, e); }
 }, { passive: false });
 addEventListener('touchmove', (e) => {
   held(e.touches); if (S.state !== 'play') return; if (e.cancelable && e.target === canvas) e.preventDefault();
   for (const q of e.changedTouches) {
-    if (q.identifier === stick.id) { const dx = q.clientX - stick.ox, dy = q.clientY - stick.oy, now = performance.now(), r = thumb.read(dx, dy, (now - stick.at) / 1000), d = Math.hypot(dx, dy); stick.at = now; stick.x = Math.sin(r.a) * r.m; stick.y = Math.cos(r.a) * r.m; if (r.m) knob(nub, Math.sin(r.a) * d, -Math.cos(r.a) * d, FULL); else knob(nub, dx, dy, FULL); }
-    else if (q.identifier === look.id) { const o = swipe.drag(q.clientX - look.x, q.clientY - look.y, SPEEDS[speedAt][1]); look.x = q.clientX; look.y = q.clientY; S.yaw += o.yaw; S.pitch = Math.max(-1.2, Math.min(1.1, S.pitch + o.pitch)); if (swipe.far > 30) { if (S.chat) S.chat.age = 9; $('aim').classList.add('done'); } } }
+    if (q.identifier === stick.id) { const dx = q.clientX - stick.ox, dy = q.clientY - stick.oy, now = performance.now(), r = thumb.read(dx, dy, (now - stick.at) / 1000), d = Math.hypot(dx, dy); stick.at = now; stick.x = Math.sin(r.a) * r.m; stick.y = Math.cos(r.a) * r.m; if (r.m) knob(nub, Math.sin(r.a) * d, -Math.cos(r.a) * d, FULL); else knob(nub, dx, dy, FULL); hand.go(r.m > 0, SPEEDS[speedAt][1]); if (r.m) S.keyed = false; }
+    else if (q.identifier === look.id) { const o = hand.drag(q.clientX - look.x, q.clientY - look.y, e.timeStamp / 1000, stick.id !== null && thumb.m > 0, SPEEDS[speedAt][1]); look.x = q.clientX; look.y = q.clientY; if (o) quarter(o); if (hand.far > 30) { if (S.chat) S.chat.age = 9; $('aim').classList.add('done'); } } }
 }, { passive: false });
-const lift = (e) => { if (S.state === 'play' && e.type === 'touchend') for (const q of e.changedTouches) if (q.identifier === look.id && swipe.far < 12 && performance.now() - look.t < 320) grab(); held(e.touches); };
+const lift = (e) => { if (S.state === 'play' && e.type === 'touchend') for (const q of e.changedTouches) if (q.identifier === look.id && hand.far < 12 && performance.now() - look.t < 320) grab(); held(e.touches); };
 for (const n of ['touchstart', 'touchend', 'touchcancel']) addEventListener(n, n === 'touchstart' ? (e) => held(e.touches) : lift, { capture: true, passive: true }); for (const n of ['blur', 'pagehide', 'orientationchange']) addEventListener(n, letGoAll);
 for (const n of ['contextmenu', 'gesturestart', 'dblclick']) document.addEventListener(n, (e) => e.preventDefault());
 const light = () => { S.flash = !S.flash; $('light').classList.toggle('on', S.flash); snd.tick(); };
 $('light').onclick = light; $('grab').onpointerdown = (e) => { e.preventDefault(); grab(); }; $('tpause').onclick = () => pause();
-for (const id of ['grab', 'light']) $(id).addEventListener('touchstart', (e) => { if (S.state === 'play' && look.id === null) lookFrom(e.changedTouches[0], 99); }, { passive: true });   // a thumb that starts on a button still looks when it drags
+for (const id of ['grab', 'light']) $(id).addEventListener('touchstart', (e) => { if (S.state === 'play' && look.id === null) lookFrom(e.changedTouches[0], e, 99); }, { passive: true });   // a thumb that starts on a button still turns when it swipes
 
 // ---- the run ----
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s) % 60).padStart(2, '0')}`;
@@ -153,7 +159,7 @@ mapEl.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); bigMap(!
 const mode = (m) => { mapEl.hidden = m !== 'PLAY' || renderer.xr.isPresenting; if (m !== 'PLAY') bigMap(false); $('hud').classList.toggle('off', m !== 'PLAY'); vr.dirty = true; };
 export function begin(seed) {
   const r = seed === undefined ? Math.random : ((s) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; })(seed);
-  Object.assign(S, { state: 'play', secs: 0, got: 0, pts: 0, combo: 0, comboMax: 1, last: -99, held: null, near: 0, flash: false, items: M.placeItems(r), yaw: 0, pitch: -0.04 }); folk.reset(); $('chat').hidden = true; $('hud').classList.remove('talk'); Object.assign(S, { chat: null, shout: false, show: null, hint: null, told: {}, paid: 0, greeted: false }); Object.assign(S.you, { x: M.SPAWN.x, z: M.SPAWN.z, speed: 0, vx: 0, vz: 0 }); letGoAll(); rate.x = rate.y = edge.x = 0; S.bully.rand = r; S.bully.reset(); S.bully.spotted = false; $('light').classList.remove('on');
+  Object.assign(S, { state: 'play', secs: 0, got: 0, pts: 0, combo: 0, comboMax: 1, last: -99, held: null, near: 0, flash: false, items: M.placeItems(r), yaw: 0, pitch: -0.04 }); folk.reset(); $('chat').hidden = true; $('hud').classList.remove('talk'); Object.assign(S, { chat: null, shout: false, show: null, hint: null, told: {}, paid: 0, greeted: false }); Object.assign(S.you, { x: M.SPAWN.x, z: M.SPAWN.z, speed: 0, vx: 0, vz: 0 }); letGoAll(); hand.set(S.yaw, S.pitch); S.corner = null; S.keyed = false; rate.x = rate.y = edge.x = 0; S.bully.rand = r; S.bully.reset(); S.bully.spotted = false; $('light').classList.remove('on');
   for (const it of S.items) { const g = S.models[it.id], t = S.tags[it.id]; scene.attach(g); g.position.set(it.x, it.y, it.z); g.quaternion.identity(); g.rotation.set(0, (it.x * 7 % 1 - 0.5) * 0.3, 0); g.scale.setScalar(1); g.visible = true; t.visible = true; t.position.set(it.x + 0.19, it.y + 0.065, it.z + 0.05); t.rotation.set(-0.12, -0.1, 0); boost(g, 0.28); it.top = it.y + g.userData.h * 0.55; }
   for (const id of ['title', 'how', 'pause', 'end']) $(id).hidden = true; $('hud').classList.add('live'); $('touch').hidden = !touch || renderer.xr.isPresenting; $('deck').hidden = touch || renderer.xr.isPresenting; $('card').classList.remove('on'); for (const p of store.pads) p.visible = false; mode('PLAY'); drawList(); say('GRAB YOUR LIST. HE\'S PARKING RIGHT NOW.', 4.5); vr.reset?.();
 }
@@ -172,7 +178,7 @@ export function take(it, from) {
 }
 function stow() { if (!S.held) return; S.held.g.visible = false; scene.attach(S.held.g); S.held = null; $('card').classList.remove('on'); $('hud').classList.remove('card'); S.cardLines = null; vr.dirty = true; }
 /** who you could talk to: a person close by and in front of you */
-function person() { camera.getWorldPosition(_e); camera.getWorldDirection(_d); const m = Math.hypot(_d.x, _d.z) || 1; let best = null, bs = 0; for (const p of folk.list) { const x = p.x - S.you.x, z = p.z - S.you.z, d = Math.hypot(x, z), reach = p.job ? 2.5 : 1.8; if (d > reach) continue; const c = (x * _d.x + z * _d.z) / (d * m), q = c - d * 0.12; if (c > 0.72 && (!best || q > bs)) { best = p; bs = q; } } return best; }
+function person() { camera.getWorldPosition(_e); camera.getWorldDirection(_d); const m = Math.hypot(_d.x, _d.z) || 1; let best = null, bs = 0; for (const p of folk.list) { const x = p.x - S.you.x, z = p.z - S.you.z, d = Math.hypot(x, z), reach = p.job ? 2.5 : 1.8; if (d > reach) continue; const c = (x * _d.x + z * _d.z) / (d * m), q = c - d * 0.12; if (c > 0.7 && (!best || q > bs)) { best = p; bs = q; } } return best; }
 const ctx = () => ({ left: S.items.filter((i) => !i.got), near: (i) => Math.hypot(i.x - S.you.x, i.z - S.you.z), shout: !S.shout && S.bully.mode !== 'wait', all: S.got === S.items.length });
 export function speak(p, step = 'hi') {
   if (S.state !== 'play') return; const t = talk(p, ctx(), step); S.chat = { p, t, n: 0, first: step === 'hi', left: t.opts?.length ? 1e9 : t.wait || 1.6 }; if (step === 'hi') p.met++; snd.voice(p.seed);
@@ -210,8 +216,11 @@ export function tick(dt, mv) {
   if (S.state === 'play') {
     S.secs += dt; let x = 0, y = 0, sp;
     if (mv) { x = mv.x; y = mv.y; sp = Math.min(1, Math.hypot(x, y)) * M.YOU.run * S.scale; } else { const k = (a, b) => (keys.has(a) || keys.has(b) ? 1 : 0); steer(dt); x = k('KeyD', 'KeyD') - k('KeyA', 'KeyA') + stick.x + pad.lx; y = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown') + stick.y + pad.ly; const m = Math.min(1, Math.hypot(x, y)); sp = stick.id !== null || pad.lx || pad.ly ? m * M.YOU.run : m * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? M.YOU.walk : M.YOU.run); }
-    const m = Math.hypot(x, y), a = mv ? mv.yaw : S.yaw, you = S.you; let tx = 0, tz = 0; if (m > 0.01) { const c = Math.cos(a), s = Math.sin(a), ux = x / m, uy = y / m; tx = (ux * c - uy * s) * sp; tz = (-ux * s - uy * c) * sp; }
-    const ac = 1 - Math.exp(-dt * (m > 0.01 ? 22 : 26)); you.vx += (tx - you.vx) * ac; you.vz += (tz - you.vz) * ac; const ox = you.x, oz = you.z; you.x += you.vx * dt; you.z += you.vz * dt; M.collide(you, M.YOU.r); folk.push(you, M.YOU.r, tx, tz); M.easeBy(you, ox, oz, tx, tz, dt); you.dx = you.x - ox; you.dz = you.z - oz; you.speed = Math.hypot(you.dx, you.dz) / Math.max(dt, 1e-4);
+    if (touch && !mv) { if (Math.abs(rate.x) > 0.01) S.keyed = true; if (!S.keyed) { if (hand.moved(S.yaw, S.pitch)) hand.adopt(S.yaw, S.pitch, !!S.chat); hand.step(dt, SPEEDS[speedAt][1], !!S.chat && !stick.y && !stick.x); S.yaw = hand.yaw; S.pitch = hand.pitch; } }
+    const m = Math.hypot(x, y), a = mv ? mv.yaw : touch && !S.keyed ? hand.way : S.yaw, you = S.you; let tx = 0, tz = 0; if (m > 0.01) { const c = Math.cos(a), s = Math.sin(a), ux = x / m, uy = y / m; tx = (ux * c - uy * s) * sp; tz = (-ux * s - uy * c) * sp; }
+    // round the end of a shelf: on along the way you were going until the opening, then straight in at full speed
+    const co = S.corner; if (co) { if (!(stick.y > 0) || stick.x || co.wait > 0.12) S.corner = null; else { const v = Math.min(sp, co.left / dt); tx = co.x * v - Math.sin(a) * (sp - v); tz = co.z * v - Math.cos(a) * (sp - v); you.vx = tx; you.vz = tz; } }
+    const ac = 1 - Math.exp(-dt * (m > 0.01 ? 22 : 26)); you.vx += (tx - you.vx) * ac; you.vz += (tz - you.vz) * ac; const ox = you.x, oz = you.z; you.x += you.vx * dt; you.z += you.vz * dt; M.collide(you, M.YOU.r); folk.push(you, M.YOU.r, tx, tz); M.easeBy(you, ox, oz, tx, tz, dt); you.dx = you.x - ox; you.dz = you.z - oz; if (S.corner) { const c = S.corner, went = you.dx * c.x + you.dz * c.z; c.left -= went; c.wait = went < sp * dt * 0.3 && c.left > 0.05 ? c.wait + dt : 0; if (c.left < 0.02) { S.corner = null; you.vx = -Math.sin(a) * sp; you.vz = -Math.cos(a) * sp; } } you.speed = Math.hypot(you.dx, you.dz) / Math.max(dt, 1e-4);
     bob += you.speed * dt; if (bob - stepAt > (you.speed > 3 ? 1.35 : 0.85)) { stepAt = bob; snd.step(you.speed > 3); }
     folk.step(dt, you, S.bully, S.chat?.p); chatTick(dt); if (S.state !== 'play') return;
     if (!S.hold) { const c = S.bully.step(dt, you, S.got, S.scale); if (S.bully.entered) { S.bully.entered = false; snd.door(); say('HE JUST WALKED IN.', 2.4); } if (S.bully.spotted) { S.bully.spotted = false; if (S.secs - (S.sp0 || -99) > 9 || S.secs < 2) { S.sp0 = S.secs; snd.spotted(); say(S.bully.sees ? 'HE SEES YOU. RUN.' : 'HE HEARD YOU.', 1.8); } } if (S.bully.quit) { S.bully.quit = false; say('YOU LOST HIM.', 1.8); } if (c === 'caught') { finish(false); return; } }

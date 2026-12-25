@@ -1,8 +1,12 @@
 // The two hands, and they never mix (owner, Dec 25 2026, with a screen recording: "the left stick should only move you forward or back or left or
 // right... the right should be the one that lets me look. I'd rather not use a stick and just use touchscreen"):
 //   the left stick MOVES you: ahead, back, left, right and the four slants between, from where you are looking. It never turns the view.
-//   the right side of the screen LOOKS: the view follows the finger one for one and stops dead when the finger stops.
-// Nothing else turns the view: no squaring up, no finishing corners, no levelling. Every one of those was tried and read as wiggling and wobbling.
+//   the right side of the screen TURNS you. Running, a swipe is one hard quarter turn, square to the aisles, and you keep your speed (owner, the
+//   same day, second recording: "if I'm making a turn I'm making a turn: quick turn, square my shoulders, and I'm walking forward immediately").
+//   In that recording a turn was worth only the finger's travel, 20 to 56 degrees a swipe: 24 corrections in 15 seconds, never once square.
+//   Standing still, a drag looks around one for one, and lets go square.
+// Only the right hand starts a turn. The left stick never does: aisle line-up, corners finishing themselves and a stick that turned were all tried
+// and read as wiggling and wobbling.
 // Pure maths, no three.js: tested in tests/dash3d.test.mjs.
 const E = Math.PI / 4, D2R = Math.PI / 180;
 export const MOVE = {
@@ -44,5 +48,54 @@ export class LookDrag {
     const L = LOOK, d = Math.hypot(dx, dy); if (!d) return { yaw: 0, pitch: 0 }; this.far += d; if (this.fresh) { const k = Math.min(1, L.first / d); dx *= k; dy *= k; this.fresh = false; }
     const f = Math.exp(-d / L.tau); this.h = this.h * f + Math.abs(dx); this.v = this.v * f + Math.abs(dy); const s = this.v / (this.h + this.v || 1), t = Math.max(0, Math.min(1, (s - L.level[0]) / (L.level[1] - L.level[0])));
     return { yaw: -dx * L.px * speed, pitch: -dy * L.px * L.tilt * speed * t * t * (3 - 2 * t) };
+  }
+}
+// The store is a square grid, so you always face, and always run, one of its four ways.
+export const TURN = {
+  flick: 16, quick: 0.2,   // px sideways, forgotten over this many seconds: a real thumb swipe is 30 to 85 px in 0.2 s (measured in his recording) and
+                           // turns after its first 18 to 25 px; a tap, or a thumb resting on the glass, never gets there
+  far: 56,                 // slower than that, this many px in all
+  done: 22, within: 1.2,   // a slower, shorter swipe counts when the thumb lifts: this many px, begun at most this many seconds ago
+  time: 0.14,              // seconds for the quarter turn (LOOK SPEED scales it): fast at the start, a clean stop
+  glance: 0.2,             // running, the view gives this much (radians) with the finger before the turn goes, so you feel it at once
+  again: 0.45,             // one swipe is one turn. A thumb that stays on the glass can swipe again the same way; its trip back never counts until this many seconds later
+  small: 0.2,              // standing, a look of less than this (11 degrees) springs back; more goes on to the next square way
+  level: -0.04,            // where the eyes rest
+};
+const Q = Math.PI / 2, near4 = (y) => Math.round(y / Q) * Q;
+/** the right hand. way: the way you face and run, always square. yaw, pitch: what the eyes see. + yaw is left, as everywhere in the game */
+export class TurnHand {
+  constructor() { this.look = new LookDrag(); this.set(0); }
+  set(yaw, pitch = TURN.level) { this.way = near4(yaw); this.base = yaw; this.yaw = yaw; this.pitch = pitch; this.off = 0; this.to = null; this.on = false; this.far = 0; this.going = false; this.gave = [yaw, pitch]; return this; }
+  /** something else moved the eyes (somebody you talk to): start from there. keep: the way you face stays */
+  moved(yaw, pitch) { return yaw !== this.gave[0] || pitch !== this.gave[1]; }
+  adopt(yaw, pitch, keep) { this.base = this.yaw = yaw; this.pitch = pitch; this.off = 0; this.to = null; if (!keep) this.way = near4(yaw); }
+  start(t = 0, far = 0) { this.on = true; this.far = far; this.t = t; this.t0 = t; this.qx = this.qy = this.sx = this.sy = this.h = 0; this.spent = 0; this.at = -9; this.look.start(); }
+  /** the finger moved. gives 1 (a quarter turn right), -1 (left) or 0 */
+  drag(dx, dy, t, going, speed = 1) {
+    const R = TURN, d = Math.hypot(dx, dy), f = Math.exp(-Math.max(0, t - this.t) / R.quick); this.t = t; this.far += d; this.qx = this.qx * f + dx; this.qy = this.qy * f + dy; this.sx += dx; this.sy += dy; this.h = this.h * Math.exp(-d / LOOK.tau) + dx; if (going !== this.going) this.go(going, speed);
+    const o = this.look.drag(dx, dy, speed);
+    const dir = Math.sign(this.qx) || 1, calm = Math.abs(this.qx) < 4; if (this.spent && calm && t - this.at > R.again) this.spent = 0;
+    if (!going) { if (!this.spent) { this.off -= o.yaw; this.pitch = Math.max(-1.2, Math.min(1.1, this.pitch + o.pitch)); } return 0; }
+    const quick = Math.abs(this.qx) >= R.flick && Math.abs(this.qx) > Math.abs(this.qy) * 0.8, slow = Math.abs(this.sx) >= R.far && Math.sign(this.sx) === dir;
+    if (this.spent) { this.sx = 0; if (calm || dir !== this.spent) this.back = true; if (!(this.back && quick && dir === this.spent)) return 0; }
+    if (quick || slow) { this.way -= dir * Q; this.spent = dir; this.at = t; this.back = false; this.sx = 0; this.square(speed, true); return dir; }
+    this.off = Math.max(-R.glance, Math.min(R.glance, this.sx * LOOK.px * speed)); return 0;
+  }
+  /** the finger left the glass. gives 1, -1 or 0 like drag */
+  lift(speed = 1) {
+    if (!this.on) return 0; this.on = false; const R = TURN, dir = Math.sign(this.sx);
+    if (this.going && !this.spent && Math.abs(this.sx) >= R.done && Math.abs(this.sx) > Math.abs(this.sy) && Math.sign(this.h) === dir && this.t - this.t0 < R.within) { this.way -= dir * Q; this.square(speed, true); return dir; }
+    this.settle(speed, this.going); return 0;
+  }
+  /** the left thumb began or stopped pushing. Looking about and then running: you run square, the way you were looking */
+  go(going, speed = 1) { if (going === this.going) return; if (going && this.on && !this.spent) { this.settle(speed, false, true); this.sx = this.sy = 0; } this.going = going; }
+  settle(speed, glance, level = glance) { if (!this.off && this.to) return; const o = this.off, n = Math.abs(o) / Q; if (!glance && Math.abs(o) >= TURN.small) this.way -= Math.sign(o) * (Math.sign(this.h) === Math.sign(o) ? Math.max(1, Math.round(n)) : Math.round(n)) * Q; this.square(speed, level); }
+  square(speed, level) { this.base = this.yaw = this.base - this.off; this.off = 0; const d = this.way - this.base; if (Math.abs(d) < 1e-6 && !level) { this.to = null; return; } this.to = { y: this.base, p: this.pitch, level, u: 0, T: TURN.time / speed * Math.max(0.6, Math.min(1.4, Math.sqrt(Math.abs(d) / Q))) }; }
+  /** every frame. wait: somebody is being looked at, leave the eyes alone */
+  step(dt, speed = 1, wait = false) {
+    if (!this.to && !this.on && !wait && Math.abs(this.base - this.way) > 1e-6) this.square(speed * 0.5, false);
+    if (this.to) { const m = this.to; m.u = Math.min(1, m.u + dt / m.T); const e = 1 - (1 - m.u) * (1 - m.u); this.base = m.u === 1 ? this.way : m.y + (this.way - m.y) * e; if (m.level) this.pitch = m.p + (TURN.level - m.p) * e; if (m.u === 1) this.to = null; }
+    this.yaw = this.base - this.off; this.gave = [this.yaw, this.pitch];
   }
 }
