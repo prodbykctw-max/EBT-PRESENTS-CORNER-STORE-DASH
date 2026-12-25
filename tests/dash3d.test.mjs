@@ -78,12 +78,13 @@ test('moving is not a struggle: corners let you round, walls let you slide, and 
   const r = rng(9), p = { x: 16, z: 20 }; let an = 0; for (let i = 0; i < 40000; i++) { if (i % 30 === 0) an = r() * 6.283; const ox = p.x, oz = p.z, vx = Math.cos(an) * 4.25, vz = Math.sin(an) * 4.25; p.x += vx / 60; p.z += vz / 60; M.collide(p, M.YOU.r); M.easeBy(p, ox, oz, vx, vz, 1 / 60); assert.ok(Math.hypot(p.x - ox, p.z - oz) < 0.08); for (const b of M.SOLIDS) assert.ok(!(p.x > b.x0 + 0.01 && p.x < b.x1 - 0.01 && p.z > b.z0 + 0.01 && p.z < b.z1 - 0.01)); }
 });
 // the two hands (stick.js)
-const { MoveStick, LookDrag, LOOK, MOVE } = await import('../public/dash3d/stick.js'), RAD = Math.PI / 180;
+const { MoveStick, LookDrag, TurnHand, LOOK, MOVE, TURN } = await import('../public/dash3d/stick.js'), RAD = Math.PI / 180;
 const SEEN = [[0, 'ahead'], [45, 'ahead-right'], [90, 'right'], [135, 'back-right'], [180, 'back'], [-135, 'back-left'], [-90, 'left'], [-45, 'ahead-left']];
 test('moving never looks: nothing in the game turns the view but a finger, a key, a controller, a mouse, or somebody you talk to', () => {
   const src = readFileSync(new URL('../public/dash3d/main.js', import.meta.url), 'utf8'), sets = [...src.matchAll(/S\.yaw\s*[-+]?=(?!=)[^;]*/g)].map((m) => m[0].trim()).sort();
-  assert.deepEqual(sets, ['S.yaw += o.yaw', 'S.yaw += q * e', 'S.yaw -= dx * k', 'S.yaw -= rate.x * dt'], 'a new line turns the view: is that a hand on the look control?'); assert.ok(!/corner\.js|new Corner/.test(src), 'the view that turned itself is gone');
+  assert.deepEqual(sets, ['S.yaw += q * e', 'S.yaw -= dx * k', 'S.yaw -= rate.x * dt', 'S.yaw = hand.yaw'], 'a new line turns the view: is that a hand on the look control?'); assert.ok(!/corner\.js|new Corner/.test(src), 'the view that turned itself is gone');
   const steer = src.slice(src.indexOf('function steer(dt)'), src.indexOf('function gamepad()')); assert.ok(!/stick|speed\b.*pitch|S\.you/.test(steer), 'turning does not know that you are moving');
+  const h = new TurnHand(); for (let i = 0; i < 300; i++) { h.go(i % 50 < 40); h.step(1 / 60); assert.equal(h.yaw, 0); assert.equal(h.pitch, TURN.level); }
 });
 test('looking is one for one: the same finger travel is the same turn, fast or slow, and it stops with the finger', () => {
   const swipe = (n, px) => { const l = new LookDrag(); l.drag(0.5, 0); let y = 0; for (let i = 0; i < n; i++) y += l.drag(px / n, 0).yaw; return y; }; for (const n of [4, 12, 60]) assert.ok(Math.abs(swipe(n, 120) + 120 * LOOK.px) < 1e-9, n + ' steps'); assert.ok(Math.abs(swipe(10, -120) - 120 * LOOK.px) < 1e-9, 'and back the other way');
@@ -110,4 +111,50 @@ test('running dead straight never gets you stuck on a customer', () => {
     const x0 = p.x - dx * 1.6 + dz * off, z0 = p.z - dz * 1.6 + dx * off; if (!M.clearLine(x0, z0, p.x + dx * 1.6, p.z + dz * 1.6, M.SOLIDS, M.YOU.r)) continue; you.x = x0; you.z = z0;
     for (let t = 0; t < 2.5; t += 1 / 60) { const ox = you.x, oz = you.z; you.x += dx * M.YOU.run / 60; you.z += dz * M.YOU.run / 60; M.collide(you, M.YOU.r); f.push(you, M.YOU.r, dx, dz); M.easeBy(you, ox, oz, dx * M.YOU.run, dz * M.YOU.run, 1 / 60); }
     assert.ok((you.x - p.x) * dx + (you.z - p.z) * dz > 0.5, `${p.id} stops you, off ${off} going ${dx},${dz}: ${((you.x - p.x) * dx + (you.z - p.z) * dz).toFixed(2)}`); } }
+});
+// ---- the hard turn (TurnHand) and the corner it takes (cornerAt) ----
+const Q4 = Math.PI / 2;
+/** one swipe: px sideways (+ right) in sec, 60 readings a second, with a thumb's arc. returns the turns it made and how long until the view was square */
+const swipeRun = (h, px, sec, { going = true, arc = 0.25, t0 = 0, lift = true } = {}) => { let t = t0, turns = 0, first = null, square = null; h.go(going); h.start(t); const n = Math.max(2, Math.round(sec * 60)); for (let i = 0; i < n; i++) { t += 1 / 60; const o = h.drag(px / n, Math.abs(px) / n * arc * (i < n / 2 ? -1 : 1), t, going); if (o) { turns += o; first ??= t - t0; } h.step(1 / 60); if (first !== null && square === null && h.yaw === h.way) square = t - t0 - first; } if (lift) { const o = h.lift(); if (o) { turns += o; first ??= t - t0; } } for (let i = 0; i < 60; i++) { t += 1 / 60; h.step(1 / 60); if (first !== null && square === null && h.yaw === h.way) square = t - t0 - first; } return { turns, first, square, t }; };
+test('running, a swipe is one hard quarter turn: square to the aisles, quick, level, whatever the size of the swipe', () => {
+  for (const dir of [1, -1]) for (const [px, sec] of [[30, 0.17], [31, 0.17], [41, 0.18], [58, 0.27], [85, 0.48], [60, 0.2], [120, 0.25], [180, 0.3], [70, 0.7], [30, 0.6], [45, 0.9], [25, 0.4]]) { const h = new TurnHand(); h.pitch = -0.3; const r = swipeRun(h, px * dir, sec); assert.equal(r.turns, dir, `${px} px in ${sec} s made ${r.turns} turns`); assert.ok(Math.abs(h.yaw + dir * Q4) < 1e-9, 'square: ' + h.yaw / RAD); assert.ok(r.square <= TURN.time + 0.02, 'takes ' + r.square); assert.ok(Math.abs(h.pitch - TURN.level) < 1e-9, 'level'); if (sec < 0.3) assert.ok(r.first <= 0.17, `${px} px: goes after ${r.first} s`); }
+  const h = new TurnHand(); swipeRun(h, 60, 0.2); swipeRun(h, 60, 0.2, { t0: 2 }); assert.ok(Math.abs(Math.abs(h.yaw) - Math.PI) < 1e-9, 'two swipes turn you round');
+});
+test('a small wobble, a tap or a resting thumb never turns you, and it always comes back square', () => {
+  for (const [px, sec] of [[8, 0.05], [12, 0.2], [15, 0.3], [30, 3], [0.1, 1]]) { const h = new TurnHand(), r = swipeRun(h, px, sec); assert.equal(r.turns, 0, `${px} px in ${sec} s`); assert.equal(h.yaw, 0); }
+  const h = new TurnHand(); h.go(true); h.start(0); let m = 0; for (let i = 1; i < 30; i++) { h.drag(0.3, 0, i / 60, true); h.step(1 / 60); m = Math.max(m, Math.abs(h.yaw)); assert.equal(h.way, 0, 'you run straight on while you glance'); } assert.ok(m <= TURN.glance);
+  const u = new TurnHand(); u.go(true); u.start(0); let n = 0; for (let i = 1; i < 20; i++) n += Math.abs(u.drag(i % 2 ? 1 : 0, -6, i / 60, true)); assert.equal(n, 0, 'an up swipe is not a turn');
+});
+test('a thumb that never leaves the glass: its way back is not a turn, the next swipe the same way is', () => {
+  const h = new TurnHand(); let t = 0; const go = (px, sec) => { let k = 0; const n = Math.round(sec * 60); for (let i = 0; i < n; i++) { t += 1 / 60; k += h.drag(px / n, 0, t, true); h.step(1 / 60); } return k; }; h.go(true); h.start(0); assert.equal(go(60, 0.2), 1); assert.equal(go(-60, 0.2), 0, 'the way back'); assert.equal(go(60, 0.2), 1, 'again'); assert.equal(go(0, 0.6), 0); assert.equal(go(-60, 0.2), -1, 'a rest, then the other way');
+});
+test('standing still you look around freely, and you let go square; running off from a look is square too', () => {
+  const look = (list, going) => { const h = new TurnHand(); h.start(0); let t = 0; for (const [px, sec] of list) { const n = Math.round(sec * 60); for (let i = 0; i < n; i++) { t += 1 / 60; assert.equal(h.drag(px / n, 0, t, false), 0); h.step(1 / 60); } } const held = -h.yaw / RAD; if (going) h.go(true); else h.lift(); for (let i = 0; i < 40; i++) h.step(1 / 60); return [held, Math.round(-h.yaw / RAD) + 0]; };
+  let r = look([[70, 1]]); assert.ok(Math.abs(r[0] - 70 * LOOK.px / RAD) < 4, 'one for one: ' + r[0]); assert.equal(r[1], 90); assert.equal(look([[40, 0.15]])[1], 90, 'a flick'); assert.equal(look([[12, 0.3]])[1], 0, 'a peek'); assert.equal(look([[-150, 1]])[1], -90, 'a bit past square comes back to it'); assert.equal(look([[270, 2]])[1], 180); assert.equal(look([[70, 1], [-45, 0.6]])[1], 0, 'looked and came back'); assert.equal(look([[70, 1]], true)[1], 90, 'and running');
+});
+test('somebody you talk to can have your eyes; afterwards you are square again, the way you faced', () => {
+  const h = new TurnHand(); h.set(Math.PI); assert.ok(!h.moved(Math.PI, TURN.level)); h.adopt(Math.PI + 0.6, -0.06, true); for (let i = 0; i < 30; i++) h.step(1 / 60, 1, true); assert.equal(h.yaw, Math.PI + 0.6); for (let i = 0; i < 40; i++) h.step(1 / 60); assert.equal(h.yaw, Math.PI);
+});
+/** runs the real walls: ahead from (x, z) facing `yaw`, one swipe after `at` metres, then on. the same steps as tick() in main.js */
+const corner = (x, z, yaw, dir, at, sec = 2) => {
+  const you = { x, z }, dt = 1 / 60, sp = M.YOU.run, F = (a) => [-Math.sin(a), -Math.cos(a)]; let a = yaw, [vx, vz] = F(a).map((v) => v * sp), c = null, done = 0, slow = 0, t = 0, dist = 0;
+  for (; t < at / sp + sec; t += dt) {
+    if (!done && dist >= at) { done = 1; const f = F(a); a -= dir * Q4; const n = F(a), s = M.cornerAt(you.x, you.z, f[0], f[1], n[0], n[1]); if (s) c = { x: f[0] * Math.sign(s), z: f[1] * Math.sign(s), left: Math.abs(s) }; else [vx, vz] = [-vz * dir, vx * dir]; }
+    let [tx, tz] = F(a).map((v) => v * sp); if (c) { const v = Math.min(sp, c.left / dt); tx = vx = c.x * v + F(a)[0] * (sp - v); tz = vz = c.z * v + F(a)[1] * (sp - v); } const k = 1 - Math.exp(-dt * 22); vx += (tx - vx) * k; vz += (tz - vz) * k; const ox = you.x, oz = you.z; you.x += vx * dt; you.z += vz * dt; M.collide(you, M.YOU.r); M.easeBy(you, ox, oz, tx, tz, dt); const went = Math.hypot(you.x - ox, you.z - oz); dist += went; if (done && went < sp * dt * 0.5) slow += dt;
+    if (c) { c.left -= (you.x - ox) * c.x + (you.z - oz) * c.z; if (c.left < 0.02) { c = null; [vx, vz] = F(a).map((v) => v * sp); } }
+    for (const b of M.SOLIDS) assert.ok(!(you.x > b.x0 + 0.01 && you.x < b.x1 - 0.01 && you.z > b.z0 + 0.01 && you.z < b.z1 - 0.01), 'inside ' + b.id);
+  }
+  return { ...you, slow };
+};
+test('every swipe out of the main aisle goes into an aisle at full speed, however early or late it comes', () => {
+  let n = 0, worst = 0; for (const x of [15.4, 16, 16.6]) for (let at = 1; at < 17; at += 0.1) { const r = corner(x, 22.6, 0, -1, at); n++; worst = Math.max(worst, r.slow); assert.ok(r.x < 10.5, `swiped left at z ${(22.6 - at).toFixed(1)} from x ${x}: only got to x ${r.x.toFixed(1)}, z ${r.z.toFixed(1)}`); }
+  for (const x of [15.4, 16, 16.6]) for (let at = 0.2; at < 7; at += 0.1) { const r = corner(x, 23.4, 0, 1, at); assert.ok(r.x > 21, `right at z ${(23.4 - at).toFixed(1)}: x ${r.x.toFixed(1)}`); }
+  assert.ok(worst < 0.1, `stood still for ${worst.toFixed(2)} s in a corner`); console.log(`  ${n} left turns, longest stop ${worst.toFixed(2)} s`);
+});
+test('coming out of an aisle, a swipe either way takes you up or down the walkway', () => {
+  for (const z of [6.2, 10, 13.8, 17.6, 21.4]) for (const dz of [-0.4, 0, 0.4]) for (const dir of [1, -1]) for (let at = 10.0; at < 12.6; at += 0.1) { const r = corner(4.2, z + dz, -Q4, dir, at, 1.2); assert.ok((r.z - z) * dir > 2.2, `east out of z ${z + dz}, swipe ${dir} at x ${(4.2 + at).toFixed(1)}: ended ${r.x.toFixed(1)},${r.z.toFixed(1)}`); }
+});
+test('turning to face a shelf or a register never carries you away from it', () => {
+  for (const it of M.placeItems(rng(4))) for (const f of [[1, 0], [-1, 0]]) assert.equal(M.cornerAt(it.x, it.z + 1.0, f[0], f[1], 0, -1), 0, it.id);
+  for (const p of M.PADS) for (const x of [15.4, 16, 16.8]) for (const d of [1, -1]) for (const o of [-0.5, 0, 0.5]) assert.equal(M.cornerAt(x, p.z + o, 0, d, 1, 0), 0, 'register at ' + p.z);
 });

@@ -106,6 +106,19 @@ export function easeBy(p, ox, oz, vx, vz, dt, r = YOU.r) {
   let best = 0; for (let d = 0.08; d <= 0.56 && !best; d += 0.08) for (const s of [1, -1]) { const sx = ox - uz * d * s, sz = oz + ux * d * s; if (open(sx, sz, r) && open(sx + ux * 0.4, sz + uz * 0.4, r)) { best = s; break; } }
   if (best) { p.x = ox - uz * best * want * 0.85; p.z = oz + ux * best * want * 0.85; collide(p, r); } return p;
 }
+/** A hard turn at a run, taken a step early or a step late: how far along the way you were going (+ on, - back) the opening is that you meant, so a
+ *  turn goes into an aisle and not into the end of a shelf. (dx, dz): the way you were running, (nx, nz): the way you turned. 0: your way is clear
+ *  already, or there is no opening near (you turned to face a shelf), or a register is in front of you (you came to pay) */
+export const CORNER = { on: 1.6, back: 1.1, room: 2.4, side: 0.22 };
+export function cornerAt(x, z, dx, dz, nx, nz, r = YOU.r) {
+  const C = CORNER, clear = (s) => { const X = x + dx * s, Z = z + dz * s; for (let k = 0; k <= C.room; k += 0.1) if (!open(X + nx * k, Z + nz * k, r)) return k - 0.1; return C.room; };
+  const reach = (way, max) => { for (let s = 0.05; s <= max + 1e-9; s += 0.05) { if (!open(x + dx * s * way, z + dz * s * way, r)) return 0; if (clear(s * way) >= C.room) return s; } return 0; };
+  // a little further, so you are not scraping along the shelf's edge
+  const more = (s, way) => { let q = s; while (q < s + C.side - 1e-9 && open(x + dx * (q + 0.05) * way, z + dz * (q + 0.05) * way, r) && clear((q + 0.05) * way) >= C.room) q += 0.05; return q; };
+  const here = clear(0); if (here >= C.room) { let b = 0; while (b < C.side - 1e-9 && clear(-b - 0.05) >= C.room) b += 0.05; return b < C.side - 1e-9 ? Math.max(0, more(0, 1) - b) : 0; }
+  const fx = x + nx * (here + r + 0.15), fz = z + nz * (here + r + 0.15); if (REGISTERS.some((q) => fx > q.x0 - r && fx < q.x1 + r && fz > q.z0 - r && fz < q.z1 + r)) return 0;
+  const on = reach(1, C.on), back = reach(-1, C.back); return on && (!back || on <= back * 1.3) ? more(on, 1) : back ? -more(back, -1) : 0;
+}
 /** does the straight line a -> b clear every box in list (grown by pad)? */
 export function clearLine(ax, az, bx, bz, list = TALL, pad = 0) {
   const dx = bx - ax, dz = bz - az;
