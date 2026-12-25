@@ -1686,7 +1686,7 @@ function drawList(g){
       if(done){
         g.strokeStyle="#3ADB76"; g.lineWidth=3;
         g.beginPath(); g.moveTo(12,ry); g.lineTo(92,ry); g.stroke();
-        g.font="bold 20px ui-monospace,monospace";
+        g.font="bold 20px 'KCTW Pixel',ui-monospace,monospace";
         g.fillText("\u2713",95,ry+7);
         g.font=LIST_FONT;
       }
@@ -1714,7 +1714,7 @@ function draw(){
   g.drawImage(board,0,0);
   if(S.mode==="play"||S.mode==="end") drawShelfHighlight(g,S.t);
   // score
-  g.font="bold 30px ui-monospace,Menlo,monospace";
+  g.font="bold 30px 'KCTW Pixel',ui-monospace,Menlo,monospace";
   g.fillStyle=PAL.gold;
   g.fillText(String(shownScore()).padStart(4,"0"), 118, 42);
   // EBT list, in this run's pickup order, with checkmarks
@@ -1754,7 +1754,7 @@ function draw(){
       g.globalAlpha=0.15*s;
       g.drawImage(itemsImg, reg.x,reg.y,reg.w,reg.h, ix, iy, reg.w, reg.h);
       g.restore();
-      g.font="bold 17px ui-monospace,monospace";
+      g.font="bold 17px 'KCTW Pixel',ui-monospace,monospace";
       g.fillStyle="#FFFFFF"; g.strokeStyle=PAL.navy; g.lineWidth=4;
       var tw=g.measureText(it2.id).width;
       g.strokeText(it2.id,cx-tw/2,baseY-reg.h-14);
@@ -1775,7 +1775,7 @@ function draw(){
         g.strokeRect(pd[0],pd[1],pd[2]-pd[0],pd[3]-pd[1]);
         // one label per register rather than a single arrow pointing across the
         // floor — with three live pads, "which one" should not need an arrow
-        g.font="bold 20px ui-monospace,monospace";
+        g.font="bold 20px 'KCTW Pixel',ui-monospace,monospace";
         g.lineWidth=4;
         var lw=g.measureText("PAY").width, lx=pcx-lw/2, ly=pcy+7;
         g.strokeStyle=PAL.navy; g.strokeText("PAY",lx,ly);
@@ -1843,10 +1843,10 @@ function drawBubble(g,bb){
   if(!bb.img){
     // rendered once at board resolution exactly as it used to be drawn on the board, then scaled up like the board is
     if(!bubbleCv) bubbleCv=document.createElement("canvas").getContext("2d");
-    bubbleCv.font="bold 22px ui-monospace,monospace";
+    bubbleCv.font="bold 22px 'KCTW Pixel',ui-monospace,monospace";
     var tw=Math.ceil(bubbleCv.measureText(bb.text).width+16);
     var c=document.createElement("canvas"); c.width=tw; c.height=32;
-    var cg=c.getContext("2d"); cg.font="bold 22px ui-monospace,monospace";
+    var cg=c.getContext("2d"); cg.font="bold 22px 'KCTW Pixel',ui-monospace,monospace";
     cg.fillStyle="#FFFFFF"; cg.fillRect(0,0,tw,32); cg.fillStyle=PAL.navy; cg.fillText(bb.text,8,24);
     bb.img=c; bb.w=tw;
   }
@@ -1977,7 +1977,7 @@ function draw3DOverlay(g){
   g.clearRect(0,0,IW,IH);
   g.drawImage(board,0,0,IW,S3_HEAD,0,0,IW,S3_HEAD);
   g.drawImage(board,S3_LIST[0],S3_LIST[1],S3_LIST[2],S3_LIST[3],S3_LIST[0],S3_LIST[1],S3_LIST[2],S3_LIST[3]);
-  g.font="bold 30px ui-monospace,Menlo,monospace"; g.fillStyle=PAL.gold;
+  g.font="bold 30px 'KCTW Pixel',ui-monospace,Menlo,monospace"; g.fillStyle=PAL.gold;
   g.fillText(String(shownScore()).padStart(4,"0"), 118, 42);
   drawList(g);
   var it2=currentItem();
@@ -1985,7 +1985,7 @@ function draw3DOverlay(g){
     if(S.activeIdx!==REVEAL.idx){ REVEAL.idx=S.activeIdx; if(MOTION){ REVEAL.k=0; GS.killTweensOf(REVEAL); GS.to(REVEAL,{k:1,duration:0.5,ease:"back.out(2.2)"}); } else REVEAL.k=1; }
     var cx=S.curPos.x, rk=REVEAL.k, top=S3.st.itemTop(it2.id,S.t,MOTION)*48*rk, ty=S.curPos.y-top-14;
     if(rk!==1){ g.save(); g.translate(cx,S.curPos.y); g.scale(rk,rk); g.translate(-cx,-S.curPos.y); ty=S.curPos.y-top/Math.max(rk,0.01)-14; }
-    g.font="bold 17px ui-monospace,monospace"; g.fillStyle="#FFFFFF"; g.strokeStyle=PAL.navy; g.lineWidth=4;
+    g.font="bold 17px 'KCTW Pixel',ui-monospace,monospace"; g.fillStyle="#FFFFFF"; g.strokeStyle=PAL.navy; g.lineWidth=4;
     var tw=g.measureText(it2.id).width; g.strokeText(it2.id,cx-tw/2,ty); g.fillText(it2.id,cx-tw/2,ty);
     if(rk!==1) g.restore();
   }
@@ -2296,7 +2296,7 @@ function drawListHud(){
   listHud._key=key;
   var g=listHud.getContext("2d"); g.imageSmoothingEnabled=false;
   g.fillStyle="#020204"; g.fillRect(0,0,104,280);
-  g.font="bold 24px ui-monospace,Menlo,monospace"; g.fillStyle=PAL.gold; g.textAlign="center";
+  g.font="bold 24px 'KCTW Pixel',ui-monospace,Menlo,monospace"; g.fillStyle=PAL.gold; g.textAlign="center";
   g.fillText(String(shownScore()).padStart(4,"0"), 52, 26); g.textAlign="left";                // the score (counting up)
   g.drawImage(view, 0,132,104,246, 0,34,104,246);   // the list panel, straight off the rendered board
 }
@@ -2426,7 +2426,7 @@ function init(){
     var t=ev.target&&ev.target.closest&&ev.target.closest("button");
     if(t) haptic(HAP.tap);
   },{passive:true,capture:true});
-  el("btnMute").addEventListener("click",function(){ S.muted=!S.muted; el("btnMute").textContent=S.muted?"\uD83D\uDD07":"\uD83D\uDD0A";
+  el("btnMute").addEventListener("click",function(){ S.muted=!S.muted; el("btnMute").textContent=S.muted?"\uE101":"\uE100";
     el("btnMute").setAttribute("aria-label",S.muted?"Unmute sound":"Mute sound"); });
   [0,1,2].forEach(function(s){
     el("up"+s).addEventListener("click",function(){cycleInit(s,1);});
