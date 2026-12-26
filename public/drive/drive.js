@@ -147,7 +147,10 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   if (PREP) PREP.begin = (o) => { if (o.onDone) host.onDone = o.onDone; if (o.onProgress) host.onProgress = o.onProgress; audio.setMuted(!!o.muted); PREP.started = true; pace.slow = false; audio.unlock(); };
   const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
   const MOBILE = matchMedia('(pointer: coarse)').matches;
-  const realReady = REAL ? import('./real.js').then(async (R) => ({ R, T: await R.loadTextures(BASE, { mobile: MOBILE }) })).catch((e) => { console.warn('realistic look unavailable, drawing the comic look:', e?.message || e); return null; }) : null;   // the realistic look's code and its 1K scans load alongside the rest
+  // a computer whose graphics are built into a cheap chip gets the phone's lighter graphics (smaller textures and shadow map, blob shadows); the
+  // controls, the cars and the rules stay the computer's. ?lean=0 / ?lean=1 forces it.
+  const WEAK = (() => { const f = new URLSearchParams(location.search).get('lean'); if (f) return f === '1'; try { const g = document.createElement('canvas').getContext('webgl'), e = g.getExtension('WEBGL_debug_renderer_info'), n = e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; g.getExtension('WEBGL_lose_context')?.loseContext(); return /Intel|UHD|Iris|HD Graphics|Vega \d|Radeon\(TM\) Graphics/i.test(n) && !/Arc/i.test(n); } catch { return false; } })(), LEAN = MOBILE || WEAK;
+  const realReady = REAL ? import('./real.js').then(async (R) => ({ R, T: await R.loadTextures(BASE, { mobile: LEAN }) })).catch((e) => { console.warn('realistic look unavailable, drawing the comic look:', e?.message || e); return null; }) : null;   // the realistic look's code and its 1K scans load alongside the rest
   // the realistic look's cars (cars.js: cars/bc.cars unless ?cars= says otherwise). Nothing here is requested until the realistic look's own code and
   // textures have loaded (realReady resolves with the pack): the comic look never loads cars.js or a .cars file, and a failed realistic look doesn't
   // fetch them for nothing. A set that fails to load only costs the new cars: the drive starts with the props.glb ones (see CARS_WAIT_MS below).
@@ -172,14 +175,14 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   const animalsReady = realReady && !animalsOff ? realReady.then(async (pack) => {
     if (!pack) return null;
     await coreLanded;
-    try { const m = await import('./animals.js'); return { m, data: await m.loadAnimalData(MOBILE) }; }
+    try { const m = await import('./animals.js'); return { m, data: await m.loadAnimalData(LEAN) }; }
     catch (e) { console.warn('realistic animals unavailable, drawing the usual ones:', e?.message || e); return null; }
   }) : null;
   // the realistic look's pedestrians: same rule as the cars (nothing is requested before the realistic look has loaded; the comic look, ?people=none and a
   // failed realistic look never fetch them; a failure only costs the new people, the drive starts with the old ones)
   const peopleKinds = peopleKindsFromURL();
   // phones only: the contact shadow under each pedestrian (contact.js); desktop and the comic look never request it
-  const contactReady = MOBILE && realReady ? realReady.then((pack) => (pack ? import('./contact.js').then((m) => m.ContactBlobs).catch((e) => { console.warn('contact shadows unavailable:', e?.message || e); return null; }) : null)) : null;
+  const contactReady = LEAN && realReady ? realReady.then((pack) => (pack ? import('./contact.js').then((m) => m.ContactBlobs).catch((e) => { console.warn('contact shadows unavailable:', e?.message || e); return null; }) : null)) : null;
   const peopleReady = realReady && peopleKinds ? realReady.then(async (pack) => { if (!pack) return null; await coreLanded; return loadAltPeople(peopleKinds); }) : null;
   // motion (GSAP): the store page already carries it; on its own (/drive/index.html) the drive loads the same
   // vendored copy. Phones set to reduce motion, or no GSAP at all, keep the plain CSS behaviour.
@@ -222,7 +225,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   // the canvas only ever receives one full-screen quad, which multisampling can't change by a single pixel. A
   // multisampled canvas just cost a full-screen MSAA buffer and a resolve every frame.
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, MOBILE ? 1.5 : 2)); // phones: fill-rate is the budget
+  renderer.setPixelRatio(Math.min(devicePixelRatio, MOBILE ? 1.5 : WEAK ? 1 : 2)); // phones: fill-rate is the budget
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   // The look: GTA Chinatown Wars colour, not a washed-out film grade. A hue-true filmic shoulder (Khronos
   // Neutral), then saturation and a touch of contrast on top, in the same pass (no post-processing cost on phones).
@@ -252,7 +255,8 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   // clean out to ~1 km.
   const camera = new THREE.PerspectiveCamera(42, 1, 2, 3000);
   // the look pass: GTA Chinatown Wars ink + comic shading, or the realistic look's post chain (the same API: target, resize, render)
-  const comic = RL ? new RL.RealLook(renderer, scene, camera, { mobile: MOBILE, tape: true }) : new Look(renderer, scene, camera, { mobile: MOBILE });
+  const comic = RL ? new RL.RealLook(renderer, scene, camera, { mobile: LEAN, tape: true }) : new Look(renderer, scene, camera, { mobile: MOBILE });
+  if (WEAK && !MOBILE && RL) { comic.setAO?.(false); renderer.shadowMap.autoUpdate = false; }   // measured on an Intel UHD 620: contact shading and shadows are the first to go; edge smoothing stays, without it the picture looks blocky
   if (frozen()) await macrotask();
 
   // shared tiling textures come from the hero glTF materials, so they download once
@@ -298,10 +302,10 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   // lights: the sun follows the car so its shadow map stays sharp where you are
   const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x7a6a55, 1.2);   // warm bounce: flat, sunny comic light
   const sun = new THREE.DirectionalLight(0xffffff, 3);
-  sun.castShadow = true; sun.shadow.mapSize.set(MOBILE ? 1024 : 2048, MOBILE ? 1024 : 2048);
+  sun.castShadow = true; sun.shadow.mapSize.set(LEAN ? 1024 : 2048, LEAN ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110, near: 1, far: 600 });
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
-  if (RL) RL.shadows(sun, MOBILE);   // the realistic look: one tightened sun shadow instead of the comic look's coarse +/-110 m box
+  if (RL) RL.shadows(sun, LEAN);   // the realistic look: one tightened sun shadow instead of the comic look's coarse +/-110 m box
   scene.add(hemi, sun, sun.target);
   const sky = applyWeather(weather, { scene, renderer, sun, hemi, roads: city.surfaces, real: !!RL });
   if (RL) RL.tuneWeather(weather, { scene, renderer, sun, hemi, look: comic });   // physical light: warm sun, weak hemisphere fill, the sky's environment, haze
@@ -326,7 +330,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
     const [got, alt, blobs, anim] = await Promise.all([within(carsReady, 'car sets'), within(peopleReady, 'pedestrians'), within(contactReady, 'contact shadows'), within(animalsReady, 'animals')]);
     for (const r of got || []) carSets[r[0]] = r[1];
     altPeople = alt; ContactBlobs = blobs;
-    if (anim) { try { animals = new anim.m.Animals(anim.data, scene, { mobile: MOBILE }); } catch (e) { console.warn('realistic animals unavailable, drawing the usual ones:', e?.message || e); } }   // (made under a private random generator: the shared stream is untouched)
+    if (anim) { try { animals = new anim.m.Animals(anim.data, scene, { mobile: LEAN }); } catch (e) { console.warn('realistic animals unavailable, drawing the usual ones:', e?.message || e); } }   // (made under a private random generator: the shared stream is untouched)
   }
   mk('cars-people-ready');
   if (frozen()) await macrotask();
@@ -373,7 +377,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   const heroWalls = heroSegments(hero.scene, ground(SPOT.x, SPOT.y));   // (the hand-built row's wall slices: the crowd's corral and the runner's collision world both use them)
   if (frozen()) await macrotask();
   const crowd = world.crowd = new Crowd({
-    route, ground, surfAt, heightAt: footAt, scene, camera, spot, mobile: MOBILE, isFree: city.isFree, alt: altPeople, blob: ContactBlobs,
+    route, ground, surfAt, heightAt: footAt, scene, camera, spot, mobile: LEAN, isFree: city.isFree, alt: altPeople, blob: ContactBlobs,
     walls: city.walls, heroWalls, roads: city.streets.index,
     furniture: { ...city.furniture, shelter: [...(city.furniture.shelter || []), ...trams.shelters], pole: heroMove.poles },   // riders wait at streetcar platforms too; the corner store's street sign is a pole on the walk
     onRoute: (x, y) => onRouteRoad(x, y),
@@ -415,7 +419,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   let wheelRoll = 0;
   scene.add(carRig);
   const fx = new ImpactFX(scene);
-  const wreck = RL ? new RL.CarDamage(carModel) : null, tyres = RL ? new RL.TyreFX(scene, { mobile: MOBILE }) : null;   // dents and scrapes; tyre marks, tyre smoke, hood steam (wreck.js)
+  const wreck = RL ? new RL.CarDamage(carModel) : null, tyres = RL ? new RL.TyreFX(scene, { mobile: LEAN }) : null;   // dents and scrapes; tyre marks, tyre smoke, hood steam (wreck.js)
 
   // ---------- parking space (painted box + beacon, the drop-off marker) ----------
   const spotGroup = new THREE.Group();
@@ -568,18 +572,19 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   // ---------- adaptive resolution (phones that can't keep up) ----------
   // The picture is drawn at the sharpest pixel ratio set above. If frames keep coming slower than 60 a second (on
   // average over ~10 frames, longer than 21.7 ms) for 1.5 s, a phone's GPU is falling behind (or throttling as it warms
-  // up): the resolution steps down a notch (never below 1 pixel per CSS pixel, so a screen that is already 1:1 never
-  // changes), and back up after a while once frames are fast again. It only keeps a step down that actually helps: if
+  // up): the resolution steps down a notch (a phone never below 1 pixel per CSS pixel; a computer, whose screen is
+  // usually 1:1 already, down to 60% of where it started), and back up after a while once frames are fast again. It only keeps a step down that actually helps: if
   // frames aren't at least 10% faster 2 s later (the phone is held back by something else, e.g. iOS Low Power Mode
   // capping it at 30 fps), it goes straight back to full sharpness and waits before trying again (twice as long each
   // time). Off in tests (?qa, or ?fixedres) so screenshots and measurements stay at one size.
-  const PR_MAX = renderer.getPixelRatio(), PR_MIN = Math.min(PR_MAX, 1), PR_STEP = 0.25, SLOW_MS = 1000 / 60 * 1.3, FAST_MS = 18;
+  const PR_MAX = renderer.getPixelRatio(), PR_MIN = MOBILE ? Math.min(PR_MAX, 1) : PR_MAX * 0.6, PR_STEP = MOBILE ? 0.25 : PR_MAX * 0.2, SLOW_MS = 1000 / 60 * 1.3, FAST_MS = 18;
   const ADAPT = !QA && !new URLSearchParams(location.search).has('fixedres') && PR_MAX > PR_MIN;
+  let leanFrame = 0;
   const res = { on: ADAPT, last: 0, ema: 0, slow: 0, fast: 0, trial: null, lockDown: 0, lockUp: 0, upAt: -1e9, bounces: 0, fails: 0, clock: 0 };
   const setPR = (pr) => { renderer.setPixelRatio(pr); sized = ''; resize(); };   // resize() re-sizes the look pass too
   function adaptRes(now) {
     const iv = now - res.last; res.last = now;
-    if (!res.on || paused || iv <= 0 || iv > 250) return;            // first frame, after a pause or a hidden tab: no signal
+    if (!res.on || paused || iv <= 0 || iv > 600) return;            // first frame, after a pause or a hidden tab: no signal
     res.ema = res.ema ? res.ema + (iv - res.ema) * 0.1 : iv;
     const sec = iv / 1000, pr = renderer.getPixelRatio();
     res.clock += sec;
@@ -601,7 +606,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
       }
       res.lockAO = Math.max(0, (res.lockAO || 0) - sec);
       if (res.slow > 1.5 && !res.lockAO && comic.aoActive) { comic.setAO(false); res.aoTrial = { ema: res.ema, t: 2 }; res.aoFails ||= 0; res.slow = 0; return; }
-      if (res.fast > 6 && !res.lockUp && pr >= PR_MAX && !comic.aoActive && !res.lockAO) { comic.setAO(true); res.fast = 0; return; }
+      if (!WEAK && res.fast > 6 && !res.lockUp && pr >= PR_MAX && !comic.aoActive && !res.lockAO) { comic.setAO(true); res.fast = 0; return; }
     }
     if (res.slow > 1.5 && !res.lockDown && pr > PR_MIN) {
       if (res.clock - res.upAt < 10) res.bounces++;                  // the last step up didn't hold
@@ -1400,6 +1405,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
     // stepping the world by that wandering amount made motion judder even at a steady frame rate
     const now = !manual && typeof ts === 'number' ? ts : performance.now(), dt = manual ? tickDt : Math.max(0, Math.min((now - last) / 1000, 0.05)); last = now;
     if (!manual) adaptRes(now);
+    if (!renderer.shadowMap.autoUpdate) renderer.shadowMap.needsUpdate = (leanFrame ^= 1) === 1;   // weak computers: shadows every other frame
     if (paused || api.pause || (holding && !manual)) { if (!manual) comic.render(); return; }   // paused (or QA freeze-frame): the world holds still   // QA: freeze-frame for look-dev
     hornT -= dt;
     if (gasHint > 0 && ((gasHint -= dt) <= 0 || keys.has('gas'))) { gasHint = 0; if (hud.hint.textContent === GAS_HINT) setHint(''); }   // the 'Hold GAS' prompt after getting in

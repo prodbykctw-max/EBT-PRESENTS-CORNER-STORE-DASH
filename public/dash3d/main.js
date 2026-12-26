@@ -349,14 +349,15 @@ export function drawFlat(dt = 1 / 60) { flatCamera(); rig.updateMatrixWorld(true
 
 const vr = new Headset({ THREE, renderer, scene, camera, rig, S, M, U, take, begin, tick, cull, snd, drawBully, start: () => { snd.start(); }, act, hit, toolLine, answer, mapView, drawMap, crowd, toMenu, ended: () => { size(); if (S.state === 'won' || S.state === 'caught') $('end').hidden = false; if (S.state === 'play') { S.state = 'pause'; $('pause').hidden = false; mode('PAUSE'); } document.body.classList.remove('vr'); } });
 S.vr = vr; S.api = { begin, take, hit, toMenu, aimNow, clearFight, fight, speak, answer, hush, person, act, folk, crowd, tick, drawFlat, drawBully, target, finish, pause, resume, renderer, scene, camera, rig, store, tape, U, M, THREE, hudFrame, cull };
-let last = 0, slow = 0, cnt = 0;
+let last = 0, slow = 0, cnt = 0, spent = 0;
 function frame(now, xf) {
-  const dt = Math.min(0.05, last ? (now - last) / 1000 : 1 / 60); last = now;
+  const raw = last ? (now - last) / 1000 : 1 / 60, dt = Math.min(0.05, raw); last = now;
   if (renderer.xr.isPresenting) { vr.frame(dt, xf); snd.music(); return; }
   if (S.manual) return; gamepad();
   if (S.state !== 'pause') tick(dt); drawBully(S.state === 'pause' ? 0 : dt); crowd(S.state === 'pause' ? 0 : dt); drawFlat(dt); hudFrame(); snd.music();
   // keep it smooth: a phone that can't hold about 45 frames a second gets a slightly softer picture
-  if (S.state === 'play' && dt < 0.05) { cnt++; if (dt > 1 / 44) slow++; if (cnt > 90) { if (slow > 45 && quality > 0.75) { quality = Math.max(0.75, quality * 0.85); size(); } cnt = slow = 0; } }
+  // (judged on the real frame time, over 90 frames or 2 seconds, so the very slowest phones are helped too, and soonest)
+  if (S.state === 'play' && raw < 0.6) { cnt++; spent += raw; if (raw > 1 / 44) slow++; if (cnt > 90 || (spent > 2 && cnt > 7)) { if (slow > cnt / 2 && quality > 0.75) { quality = Math.max(0.75, quality * 0.85); size(); } cnt = slow = spent = 0; } }
 }
 const pauseALittle = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
 (async () => {
