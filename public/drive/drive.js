@@ -256,6 +256,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   const camera = new THREE.PerspectiveCamera(42, 1, 2, 3000);
   // the look pass: GTA Chinatown Wars ink + comic shading, or the realistic look's post chain (the same API: target, resize, render)
   const comic = RL ? new RL.RealLook(renderer, scene, camera, { mobile: LEAN, tape: true }) : new Look(renderer, scene, camera, { mobile: MOBILE });
+  if (WEAK && !MOBILE && RL) { comic.setAO?.(false); renderer.shadowMap.autoUpdate = false; }   // measured on an Intel UHD 620: contact shading and shadows are the first to go; edge smoothing stays, without it the picture looks blocky
   if (frozen()) await macrotask();
 
   // shared tiling textures come from the hero glTF materials, so they download once
@@ -576,8 +577,9 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   // frames aren't at least 10% faster 2 s later (the phone is held back by something else, e.g. iOS Low Power Mode
   // capping it at 30 fps), it goes straight back to full sharpness and waits before trying again (twice as long each
   // time). Off in tests (?qa, or ?fixedres) so screenshots and measurements stay at one size.
-  const PR_MAX = renderer.getPixelRatio(), PR_MIN = MOBILE ? Math.min(PR_MAX, 1) : PR_MAX * 0.6, PR_STEP = MOBILE ? 0.25 : PR_MAX * 0.14, SLOW_MS = 1000 / 60 * 1.3, FAST_MS = 18;
+  const PR_MAX = renderer.getPixelRatio(), PR_MIN = MOBILE ? Math.min(PR_MAX, 1) : PR_MAX * 0.6, PR_STEP = MOBILE ? 0.25 : PR_MAX * 0.2, SLOW_MS = 1000 / 60 * 1.3, FAST_MS = 18;
   const ADAPT = !QA && !new URLSearchParams(location.search).has('fixedres') && PR_MAX > PR_MIN;
+  let leanFrame = 0;
   const res = { on: ADAPT, last: 0, ema: 0, slow: 0, fast: 0, trial: null, lockDown: 0, lockUp: 0, upAt: -1e9, bounces: 0, fails: 0, clock: 0 };
   const setPR = (pr) => { renderer.setPixelRatio(pr); sized = ''; resize(); };   // resize() re-sizes the look pass too
   function adaptRes(now) {
@@ -604,7 +606,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
       }
       res.lockAO = Math.max(0, (res.lockAO || 0) - sec);
       if (res.slow > 1.5 && !res.lockAO && comic.aoActive) { comic.setAO(false); res.aoTrial = { ema: res.ema, t: 2 }; res.aoFails ||= 0; res.slow = 0; return; }
-      if (res.fast > 6 && !res.lockUp && pr >= PR_MAX && !comic.aoActive && !res.lockAO) { comic.setAO(true); res.fast = 0; return; }
+      if (!WEAK && res.fast > 6 && !res.lockUp && pr >= PR_MAX && !comic.aoActive && !res.lockAO) { comic.setAO(true); res.fast = 0; return; }
     }
     if (res.slow > 1.5 && !res.lockDown && pr > PR_MIN) {
       if (res.clock - res.upAt < 10) res.bounces++;                  // the last step up didn't hold
@@ -1403,6 +1405,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
     // stepping the world by that wandering amount made motion judder even at a steady frame rate
     const now = !manual && typeof ts === 'number' ? ts : performance.now(), dt = manual ? tickDt : Math.max(0, Math.min((now - last) / 1000, 0.05)); last = now;
     if (!manual) adaptRes(now);
+    if (!renderer.shadowMap.autoUpdate) renderer.shadowMap.needsUpdate = (leanFrame ^= 1) === 1;   // weak computers: shadows every other frame
     if (paused || api.pause || (holding && !manual)) { if (!manual) comic.render(); return; }   // paused (or QA freeze-frame): the world holds still   // QA: freeze-frame for look-dev
     hornT -= dt;
     if (gasHint > 0 && ((gasHint -= dt) <= 0 || keys.has('gas'))) { gasHint = 0; if (hud.hint.textContent === GAS_HINT) setHint(''); }   // the 'Hold GAS' prompt after getting in
