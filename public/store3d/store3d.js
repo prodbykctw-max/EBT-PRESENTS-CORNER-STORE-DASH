@@ -437,7 +437,8 @@ export class Store3D {
 
   async loadPeople() {
     const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
-    const gltf = await loader.loadAsync(new URL('character.glb', this.base).href);
+    // ?fx=new: the 5,000-triangle copy (low-poly-optimizer shrink.py, outline within 97% from 8 angles; the drive's close camera keeps the full one)
+    const gltf = await loader.loadAsync(POLISH ? new URL('character_lite.glb', import.meta.url).href : new URL('character.glb', this.base).href);
     gltf.scene.traverse((o) => { if (o.isMesh && o.material?.isMeshStandardMaterial) { o.material.roughness = 0.82; o.material.envMapIntensity = 0.85; } });   // real.js upgradeCharacter
     const walk0 = gltf.animations.find((a) => a.name === 'walk'), clips = { walk: addArmSwing(walk0, gltf.scene, ARMS.walk), run: addArmSwing(makeRunClip(walk0), gltf.scene, ARMS.run), stand: makeStandClip(walk0) };
     this.shadowCam = new THREE.Camera(); this.shadowCam.matrixAutoUpdate = false; this.shadowCam.layers.set(1);

@@ -188,3 +188,31 @@
 /* reduced motion: the +25 pop and the message fade in place instead of flying up / scaling (the JS tweens are already off when it is set) */
 @keyframes popup-fade { from { opacity: 1; } to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .drive-pop b { animation: popup-fade .9s linear forwards; } .drive-msg { transform: none; } }
+
+/* ---- ?fx=new (polish.js): the HUD and pads as solid, worn things (anti-ai-look, ui-ux-pro-max, emil-design-eng). Only under .drive-root.fx,
+   so without the switch nothing below applies. The layout, sizes and colours you already know stay; what changes is the material:
+   no see-through or blurred panels, the HUD plates are dark painted metal with a lighter top edge and slightly uneven corners, the pads
+   are solid rubber discs (the gas and brake with pedal grooves), presses ease out in 120 ms, and the small buttons are at least 44 px. */
+.drive-root.fx .drive-box, .drive-root.fx.real .rb-cell, .drive-root.fx.real .drive-race {
+  background: #15181e; border: 1px solid #2a2e36; border-top-color: #3b404a; backdrop-filter: none; box-shadow: 0 2px 0 rgba(0, 0, 0, .45); }
+.drive-root.fx.real .rb-cell, .drive-root.fx.real .drive-race { border-left: 3px solid #e2611a; }
+.drive-root.fx .drive-box { border-radius: 5px 4px 6px 4px; }
+.drive-root.fx.real .rb-cell:nth-child(odd) { border-radius: 4px 6px 5px 4px; }
+.drive-root.fx.real .rb-cell:nth-child(even) { border-radius: 6px 4px 4px 5px; }
+.drive-root.fx.real .drive-race { border-radius: 5px 5px 4px 6px; }
+.drive-root.fx .drive-light { background: #15181e; border: 1px solid #2a2e36; border-radius: 6px 5px 7px 5px; }
+.drive-root.fx .drive-skip, .drive-root.fx .drive-pausebtn { min-height: 44px; background: #15181e; border: 1px solid #2a2e36; border-top-color: #3b404a; box-shadow: 0 2px 0 rgba(0, 0, 0, .45); }
+.drive-root.fx .drive-skip { border-radius: 5px 6px 4px 6px; }
+.drive-root.fx .drive-pausebtn { height: 44px; border-radius: 6px 4px 6px 5px; }
+.drive-root.fx .drive-pad .dp { background: #1b1e24; border-color: #d9d6cc; box-shadow: 0 3px 0 rgba(0, 0, 0, .5), inset 0 0 0 4px rgba(0, 0, 0, .3);
+  transition: transform .12s cubic-bezier(.23, 1, .32, 1), background .12s ease-out; }
+.drive-root.fx .drive-pad .dp::after { border-style: solid; border-color: rgba(255, 255, 255, .14); }
+.drive-root.fx .drive-pedals .gas, .drive-root.fx .drive-pedals .brake {
+  background: repeating-linear-gradient(0deg, #1b1e24 0 7px, #121418 7px 9px); }      /* rubber pedal grooves */
+.drive-root.fx .drive-pedals .gas { border-color: #8fd9a2; }
+.drive-root.fx .drive-pad .dp.on { background: #6b5a12; transform: scale(.94); }
+.drive-root.fx .drive-pedals .gas.on { background: #1f6a3a; }
+.drive-root.fx .drive-pedals .brake.on { background: #7a2222; }
+.drive-root.fx .drive-pad .dp svg { stroke: #f1eee4; stroke-width: 3.2; }
+.drive-root.fx .drive-paused button.alt { background: #2a2e36; }
+@media (prefers-reduced-motion: reduce) { .drive-root.fx .drive-pad .dp { transition: background .12s ease-out; } .drive-root.fx .drive-pad .dp.on { transform: none; } }
