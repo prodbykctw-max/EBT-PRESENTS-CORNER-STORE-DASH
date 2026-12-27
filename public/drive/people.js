@@ -13,10 +13,10 @@ export const BULLY_H = 1.88;           // the bully: the heavier, taller kid (th
 export function makeBullyMaterial(src) {
   const m = src.clone();
   m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vBodyY;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBodyY = position.y;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vBodyY; varying vec3 vRestP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBodyY = position.y; vRestP = position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying float vBodyY;
+varying float vBodyY; varying vec3 vRestP;
 vec3 rgb2hsv(vec3 c){ vec4 K=vec4(0.,-1./3.,2./3.,-1.); vec4 p=mix(vec4(c.bg,K.wz),vec4(c.gb,K.xy),step(c.b,c.g));
   vec4 q=mix(vec4(p.xyw,c.r),vec4(c.r,p.yzx),step(p.x,c.r)); float d=q.x-min(q.w,q.y); float e=1.0e-10;
   return vec3(abs(q.z+(q.w-q.y)/(6.*d+e)),d/(q.x+e),q.x); }`)
@@ -24,6 +24,9 @@ vec3 rgb2hsv(vec3 c){ vec4 K=vec4(0.,-1./3.,2./3.,-1.); vec4 p=mix(vec4(c.bg,K.w
 { vec3 c = diffuseColor.rgb; vec3 srgb = pow(max(c, vec3(0.0)), vec3(1.0/2.2)); vec3 hsv = rgb2hsv(srgb);
   float fy = 1.0 - clamp(vBodyY / ${MODEL_H.toFixed(3)}, 0.0, 1.0);                    // 0 at the top of the cap, 1 at the soles
   if (fy > 0.2 && fy < 0.64 && hsv.y < 0.2 && hsv.z > 0.55) { float k = pow(hsv.z, 1.2); srgb = vec3(0.784, 0.125, 0.149) * k; }
+  // the EBT chest patch is his alone: on the bully it is plain shirt (Dec 27 2026, owner: "Take it off"). Found by where it sits on the body
+  // (rest-pose model space, the same in character.glb and character_lite.glb: tools-story/fix_patch.py's PATCH box mapped through the UVs)
+  if (vRestP.x > 0.012 && vRestP.x < 0.108 && vRestP.y > 0.618 && vRestP.y < 0.685 && vRestP.z > 0.015) srgb = vec3(0.784, 0.125, 0.149) * 0.85;
   else if (hsv.x >= 0.52 && hsv.x <= 0.72 && hsv.y > 0.18) { float gv = hsv.z * 0.42; srgb = vec3(gv, gv, gv * 1.06); }
   else if (fy > 0.86 && (hsv.x < 0.04 || hsv.x > 0.93) && hsv.y > 0.45) { float gv = hsv.z * 0.22; srgb = vec3(gv); }
   diffuseColor.rgb = pow(srgb, vec3(2.2)); }`);
