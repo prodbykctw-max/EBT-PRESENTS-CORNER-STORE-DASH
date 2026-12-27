@@ -169,6 +169,44 @@
     .cn-bg, .cn-bar, .cn-slate, .cn-title span, .cn-sub, .cn-steps li, .cn-note, .cine .ht-keys, .cn-go{ animation:none !important; }
     .cn-swash path, .cn-route path{ animation:none; stroke-dashoffset:0; }
   }
+  /* ---- the loading cutscene (Dec 27 2026, owner: "while the game loads we can be playing a cutscene"): six comic panels rendered from the
+     game's own 3D characters (tools-story/), each slides in with a slow push-in, bubbles and sound words in the title's graffiti lettering.
+     Plays once after the title assembles while both games load behind it; a tap or SKIP goes to the title. Panels cross-fade over 0.5 s
+     every ~3 s: nothing flashes. Reduced motion: no push-in, no pops, just the fades. */
+  #ovStory{ position:fixed; inset:0; z-index:40; background:#000; overflow:hidden; opacity:1; transition:opacity .6s ease; }
+  #ovStory[hidden]{ display:none; }
+  #ovStory.out{ opacity:0; pointer-events:none; }
+  .st-frame{ container-type:inline-size; position:absolute; left:50%; top:50%; width:max(100vw, 100vh * 9 / 16); aspect-ratio:9/16; transform:translate(-50%,-50%); }
+  @media (min-aspect-ratio:9/16){ .st-frame{ width:auto; height:100vh; } }
+  .st-panel{ position:absolute; inset:0; opacity:0; transition:opacity .5s ease; overflow:hidden; }
+  .st-panel.on{ opacity:1; }
+  .st-panel img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transform:scale(1.1); transform-origin:50% 45%; }
+  .st-panel.on img{ animation:stPush 4.2s cubic-bezier(.2,.6,.35,1) both; }
+  @keyframes stPush{ from{ transform:scale(1.12) translateY(1.5%); } to{ transform:scale(1.0) translateY(0); } }
+  .st-cap, .st-say, .st-sfx{ position:absolute; font-family:'Sedgwick Ave Display',Impact,sans-serif; font-weight:400; opacity:0; transform:scale(.7);
+    transition:opacity .25s ease var(--d,.4s), transform .45s cubic-bezier(.34,1.56,.64,1) var(--d,.4s); max-width:70%; }
+  .st-panel.on .st-cap, .st-panel.on .st-say, .st-panel.on .st-sfx{ opacity:1; transform:none; }
+  .st-cap{ background:#f5c518; color:#1a1a1a; font-size:clamp(11px,5.2cqw,24px); line-height:1.15; padding:.35em .6em .28em; transform-origin:0 0; rotate:-1.2deg;
+    box-shadow:3px 3px 0 #1E2340; clip-path:polygon(0 3%,100% 0,99% 100%,1% 96%); }
+  .st-say{ background:#fff8ec; color:#14121a; font-size:clamp(12px,5.6cqw,26px); line-height:1.12; padding:.5em .65em .42em; border:3px solid #14121a;
+    border-radius:22px 26px 20px 28px / 26px 20px 28px 22px; transform-origin:30% 100%; box-shadow:3px 4px 0 rgba(0,0,0,.35); }
+  .st-say::after{ content:""; position:absolute; left:26%; bottom:-15px; width:18px; height:18px; background:#fff8ec; border:3px solid #14121a; border-top:0; border-left:0;
+    transform:skewX(28deg) rotate(45deg); }
+  .st-say.tl::after{ left:auto; right:24%; transform:skewX(-28deg) rotate(45deg); }
+  .st-sfx{ font-size:clamp(36px,19cqw,96px); color:#f5c518; line-height:1; transform-origin:50% 60%; rotate:-8deg; letter-spacing:.02em;
+    text-shadow:4px 4px 0 #1E2340, 7px 8px 0 #C2255C, -2px -2px 0 #1E2340, 2px -2px 0 #1E2340, -2px 2px 0 #1E2340; }
+  .st-panel .st-sfx{ transform:scale(1.9); }
+  .st-sfx.run{ color:#fff; rotate:-12deg; }
+  #ovStory .cn-bar{ animation:none; }
+  .st-skip{ position:absolute; right:max(14px, env(safe-area-inset-right)); bottom:calc(max(26px,4.5vh) + max(10px, env(safe-area-inset-bottom))); z-index:3;
+    min-width:64px; min-height:44px; padding:8px 14px 6px; font-family:'Sedgwick Ave Display',Impact,sans-serif; font-size:20px; color:#1a1a1a; background:#efe6d2;
+    border:0; border-radius:4px 7px 5px 8px; rotate:2deg; box-shadow:0 3px 0 rgba(0,0,0,.5); cursor:pointer; }
+  .st-skip:active{ translate:0 2px; box-shadow:0 1px 0 rgba(0,0,0,.5); }
+  .st-skip:focus-visible{ outline:3px solid var(--gold); outline-offset:3px; }
+  @media (prefers-reduced-motion:reduce){
+    .st-panel.on img{ animation:none; transform:none; }
+    .st-cap, .st-say, .st-sfx, .st-panel .st-sfx{ transform:none !important; transition:opacity .3s ease var(--d,.4s); }
+  }
   @media (hover:hover) and (pointer:fine){ .t-touch{ display:none; } .t-desk{ display:inline; } .ht-keys.t-desk{ display:block; } }
   .card{ background:linear-gradient(160deg,var(--pink),var(--magenta));
     border:4px solid var(--navy); box-shadow:0 6px 0 var(--navy), 0 0 0 3px var(--gold);
@@ -305,6 +343,18 @@
   </div>
   <div id="stick" aria-hidden="true"><i></i></div>
 
+  <div id="ovStory" aria-label="Story" hidden>
+    <div class="st-frame">
+      <div class="st-panel"><img alt="" data-src="p1.webp"><b class="st-cap" style="left:11%;top:7%">AUBURN AVE.<br>SATURDAY NIGHT.</b><b class="st-say tl" style="left:20%;top:27%;--d:.9s">MY BROTHER'S HOME! GO, GO!</b></div>
+      <div class="st-panel"><img alt="" data-src="p2.webp"><b class="st-sfx" style="left:24%;top:62%;--d:.15s">THUD!</b><b class="st-say" style="left:22%;top:22%;--d:.9s">I'm good... I'm good.</b></div>
+      <div class="st-panel"><img alt="" data-src="p3.webp"><b class="st-cap" style="left:11%;top:7%;--d:.1s">Somebody was waiting.</b><b class="st-say" style="left:15%;top:19%;--d:.8s">AYY. I KNOW YOU GOT THAT BREAD.</b></div>
+      <div class="st-panel"><img alt="" data-src="p4.webp"><b class="st-say" style="left:18%;top:12%;--d:.35s">BRO... ALL I GOT<br>IS MY EBT CARD.</b></div>
+      <div class="st-panel"><img alt="" data-src="p5.webp"><b class="st-say" style="left:14%;top:13%;--d:.3s">THEN THAT CARD<br>IS MINE.</b></div>
+      <div class="st-panel"><img alt="" data-src="p6.webp"><b class="st-sfx run" style="left:14%;top:22%;--d:.2s">RUN!</b><b class="st-cap" style="left:11%;top:79%;--d:.8s">Get to the corner store<br>before he gets that card.</b></div>
+    </div>
+    <i class="cn-bar top" aria-hidden="true"></i><i class="cn-bar bot" aria-hidden="true"></i>
+    <button type="button" class="st-skip" aria-label="Skip the story">SKIP</button>
+  </div>
   <div class="ov" id="ovTitle">
     <div class="card">
       <div class="eyebrow">EBT PRESENTS</div>
@@ -955,9 +1005,10 @@ function seg(){ return gag.seg; }
 
 /* ---- the loop ---- */
 function render(){ if(!L) return; draw(); frames++; }
+var covered=false;                        // the loading cutscene (csd.js storyPlay) is over the title: nothing is drawn, so the games loading behind get the time
 function tick(ts){
   raf=0;
-  if(!running) return;
+  if(!running || covered) return;
   if(!host||!host.classList.contains("on")){ halt(); return; }       // the title is gone: nothing left running, layers freed
   if(document.hidden){ last=0; return; }                              // tab hidden: not rescheduled; visibilitychange restarts it
   var dt=last? Math.min(0.1,(ts-last)/1000) : 0.016; last=ts;
@@ -978,7 +1029,7 @@ function halt(){
   L=null; STILL=null; gag.t=-1; freeArt(); if(cv){ cv.width=1; cv.height=1; }
   clearTimeout(SG.tm); SG.tm=0; SG.cv=null;
 }
-function onVis(){ if(!document.hidden&&running&&!raf){ last=0; acc=0; raf=requestAnimationFrame(tick); } }
+function onVis(){ if(!document.hidden&&running&&!raf&&!covered){ last=0; acc=0; raf=requestAnimationFrame(tick); } }
 function onResize(){
   if(!cv||!host||!L) return; clearTimeout(rsz);
   rsz=setTimeout(function(){ if(!L||!host.classList.contains("on")) return; measure(); bake(); if(gag.t>=0) gag.t=-1; g=cv.getContext("2d"); render(); },140);
@@ -1014,12 +1065,13 @@ function settle(){                      // a tap during the intro: every layer i
 }
 function signGo(){ SG.go=true; if(!SG.hold&&SG.at>T) SG.at=T; }      // the title has assembled (or was skipped): the sign starts its cycle (unless the games are still loading: signWait)
 function signWait(){ SG.hold=true; SG.at=1e9; SG.ph=0; }
+function cover(on){ covered=!!on; if(!covered&&running&&!raf&&!document.hidden){ last=0; acc=0; render(); raf=requestAnimationFrame(tick); } }
 function signReady(){                     // both games are loaded: CORNER STORE fades to TAP TO START now (the cycle starts at its first fade), then swaps every 2 s as before
   if(!SG.hold) return; SG.hold=false;
   if(SG.go&&SG.at>T){ SG.at=T-SG_HOLD; if(reduced){ SG.ph=1; if(L) render(); sgTimer(); } }
 }
 return {
-  start:start, settle:settle, stop:halt, signGo:signGo, signWait:signWait, signReady:signReady, get signHeld(){ return SG.hold; },
+  start:start, settle:settle, stop:halt, signGo:signGo, signWait:signWait, signReady:signReady, cover:cover, get signHeld(){ return SG.hold; },
   get frames(){ return frames; }, get running(){ return running; }, get T(){ return T; },
   _sign:function(m,noGlow){ SG.test=(m===0||m)? m : null; SG.noGlow=!!noGlow; if(L) render(); },     // test hook: force a sign picture ("orig"|"tap"|0..1), glow off; _sign() releases it
   _signAt:function(t){ var T0=T, a=SG.at, h=SG.test; T=t; SG.at=0; SG.test=null; var m=signMode(); T=T0; SG.at=a; SG.test=h; return m; },
@@ -2053,6 +2105,7 @@ function titleAssemble(){
     GS.killTweensOf([card,eye,dash,btn,cr,ld].concat(letters));
     main.textContent=word; GS.set([card,eye,dash,btn,cr],{clearProps:"all"}); ld.style.display="none";
     o.classList.add("ready"); TitleScene.signGo();
+    if(!TITLE.skipped) storyPlay();   // the loading cutscene (story below): both games build behind it
     // idle: the card floats and sways a little, the button glows (with the painted street the button is the invisible hit area over the store sign: no glow box; the sign's own light pulses in titlescene.js)
     TITLE.idle=[GS.to(card,{y:-4,rotation:0.35,duration:2.2,ease:"sine.inOut",yoyo:true,repeat:-1})];
     if(!o.classList.contains("art")) TITLE.idle.push(GS.fromTo(btn,{boxShadow:"0 4px 0 #1E2340, 0 0 0 rgba(245,197,24,0)"},{boxShadow:"0 4px 0 #1E2340, 0 0 20px rgba(245,197,24,.85)",duration:0.8,ease:"sine.inOut",yoyo:true,repeat:-1}));
@@ -2060,6 +2113,42 @@ function titleAssemble(){
   TITLE.finish=function(){ if(TITLE.tl) TITLE.tl.progress(1); finish(); TitleScene.settle(); };
   o.addEventListener("pointerdown",function skip(){ if(TITLE.done){ o.removeEventListener("pointerdown",skip); return; }
     TITLE.skipped=true; setTimeout(function(){ TITLE.skipped=false; },700); TITLE.finish(); },true);
+}
+/* ---------- the loading cutscene ----------
+   Dec 27 2026, owner: "while the game loads we can be playing a cutscene": he jumps out of a girl's apartment window, the bully's waiting,
+   thinks he's got money for the corner store, but all he's got is the EBT card. Six comic panels (public/story/, rendered in Blender from
+   the game's own characters by tools-story/build_panels.py + finish.py) over the title, played once after the title card assembles, which is
+   when the drive starts building behind it (schedulePrepare waits for TITLE.done). A tap anywhere, or SKIP, goes to the title; at the end the
+   title is underneath and its sign turns to TAP TO START when both games are ready (titleReady), as before. Only timers and CSS run here,
+   so the build behind it isn't starved. Panels that don't load in time: the story is skipped. ?nostory turns it off. */
+var STORY={on:false,i:-1,t:null,ms:[3400,2600,3200,3300,2900,3800]};
+function storyBase(){ return DRIVE_URL.replace(/drive\/drive\.js$/,"story/"); }
+function storyPlay(){
+  var o=el("ovStory"); if(!o || STORY.on || /[?&]nostory\b/.test(location.search) || S.mode!=="title") return;
+  var panels=o.querySelectorAll(".st-panel"), imgs=o.querySelectorAll(".st-panel img"), base=storyBase(), left=imgs.length, bad=false, started=false;
+  var go=function(){ if(started) return; started=true; if(bad || S.mode!=="title" || !el("ovTitle").classList.contains("on")) return;
+    STORY.on=true; o.hidden=false; o.classList.remove("out"); TitleScene.cover(true); next(); };
+  Array.prototype.forEach.call(imgs,function(im,k){
+    im.onload=function(){ if(--left===0) go(); };
+    im.onerror=function(){ bad=true; go(); };
+    im.src=base+im.getAttribute("data-src"); });
+  setTimeout(function(){ if(left>0){ bad=true; go(); } },2500);   // slow network: straight to the title, as before
+  function next(){
+    if(!STORY.on) return;
+    var k=++STORY.i; if(k>=panels.length){ storyEnd(); return; }
+    panels[k].classList.add("on"); if(k>0) setTimeout(function(){ panels[k-1].classList.remove("on"); },520);
+    STORY.t=setTimeout(next,STORY.ms[k]);
+  }
+  if(!o._wired){ o._wired=true;
+    o.addEventListener("pointerdown",function(e){ if(STORY.on){ e.preventDefault(); storyEnd(); } });
+    o.querySelector(".st-skip").addEventListener("click",function(){ storyEnd(); });
+    document.addEventListener("keydown",function(e){ if(STORY.on && (e.key==="Escape"||e.key==="Enter"||e.key===" ")){ e.preventDefault(); storyEnd(); } }); }
+}
+function storyEnd(){
+  var o=el("ovStory"); if(!STORY.on) return; STORY.on=false; clearTimeout(STORY.t);
+  TITLE.skipped=true; setTimeout(function(){ TITLE.skipped=false; },700);   // the tap that skipped the story must not also start the game
+  TitleScene.cover(false); o.classList.add("out"); setTimeout(function(){ o.hidden=true; Array.prototype.forEach.call(o.querySelectorAll(".st-panel"),function(p){ p.classList.remove("on"); });
+    Array.prototype.forEach.call(o.querySelectorAll("img"),function(im){ im.removeAttribute("src"); }); },650);   // the panels' memory goes back
 }
 function titleIdleOff(){ TITLE.idle.forEach(function(t){ t.kill(); }); TITLE.idle=[]; var o=el("ovTitle"); GS&&GS.set([o.querySelector(".card"),el("btnTitle")],{clearProps:"transform,boxShadow"}); }
 /* ---------- the ending (you win the store run): victory -> Hall of Fame -> credits ----------

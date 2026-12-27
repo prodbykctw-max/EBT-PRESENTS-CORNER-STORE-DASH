@@ -1014,6 +1014,7 @@ function titleAssemble(){
     GS.killTweensOf([card,eye,dash,btn,cr,ld].concat(letters));
     main.textContent=word; GS.set([card,eye,dash,btn,cr],{clearProps:"all"}); ld.style.display="none";
     o.classList.add("ready"); TitleScene.signGo();
+    if(!TITLE.skipped) storyPlay();   // the loading cutscene (story below): both games build behind it
     // idle: the card floats and sways a little, the button glows (with the painted street the button is the invisible hit area over the store sign: no glow box; the sign's own light pulses in titlescene.js)
     TITLE.idle=[GS.to(card,{y:-4,rotation:0.35,duration:2.2,ease:"sine.inOut",yoyo:true,repeat:-1})];
     if(!o.classList.contains("art")) TITLE.idle.push(GS.fromTo(btn,{boxShadow:"0 4px 0 #1E2340, 0 0 0 rgba(245,197,24,0)"},{boxShadow:"0 4px 0 #1E2340, 0 0 20px rgba(245,197,24,.85)",duration:0.8,ease:"sine.inOut",yoyo:true,repeat:-1}));
@@ -1021,6 +1022,42 @@ function titleAssemble(){
   TITLE.finish=function(){ if(TITLE.tl) TITLE.tl.progress(1); finish(); TitleScene.settle(); };
   o.addEventListener("pointerdown",function skip(){ if(TITLE.done){ o.removeEventListener("pointerdown",skip); return; }
     TITLE.skipped=true; setTimeout(function(){ TITLE.skipped=false; },700); TITLE.finish(); },true);
+}
+/* ---------- the loading cutscene ----------
+   Dec 27 2026, owner: "while the game loads we can be playing a cutscene": he jumps out of a girl's apartment window, the bully's waiting,
+   thinks he's got money for the corner store, but all he's got is the EBT card. Six comic panels (public/story/, rendered in Blender from
+   the game's own characters by tools-story/build_panels.py + finish.py) over the title, played once after the title card assembles, which is
+   when the drive starts building behind it (schedulePrepare waits for TITLE.done). A tap anywhere, or SKIP, goes to the title; at the end the
+   title is underneath and its sign turns to TAP TO START when both games are ready (titleReady), as before. Only timers and CSS run here,
+   so the build behind it isn't starved. Panels that don't load in time: the story is skipped. ?nostory turns it off. */
+var STORY={on:false,i:-1,t:null,ms:[3400,2600,3200,3300,2900,3800]};
+function storyBase(){ return DRIVE_URL.replace(/drive\/drive\.js$/,"story/"); }
+function storyPlay(){
+  var o=el("ovStory"); if(!o || STORY.on || /[?&]nostory\b/.test(location.search) || S.mode!=="title") return;
+  var panels=o.querySelectorAll(".st-panel"), imgs=o.querySelectorAll(".st-panel img"), base=storyBase(), left=imgs.length, bad=false, started=false;
+  var go=function(){ if(started) return; started=true; if(bad || S.mode!=="title" || !el("ovTitle").classList.contains("on")) return;
+    STORY.on=true; o.hidden=false; o.classList.remove("out"); TitleScene.cover(true); next(); };
+  Array.prototype.forEach.call(imgs,function(im,k){
+    im.onload=function(){ if(--left===0) go(); };
+    im.onerror=function(){ bad=true; go(); };
+    im.src=base+im.getAttribute("data-src"); });
+  setTimeout(function(){ if(left>0){ bad=true; go(); } },2500);   // slow network: straight to the title, as before
+  function next(){
+    if(!STORY.on) return;
+    var k=++STORY.i; if(k>=panels.length){ storyEnd(); return; }
+    panels[k].classList.add("on"); if(k>0) setTimeout(function(){ panels[k-1].classList.remove("on"); },520);
+    STORY.t=setTimeout(next,STORY.ms[k]);
+  }
+  if(!o._wired){ o._wired=true;
+    o.addEventListener("pointerdown",function(e){ if(STORY.on){ e.preventDefault(); storyEnd(); } });
+    o.querySelector(".st-skip").addEventListener("click",function(){ storyEnd(); });
+    document.addEventListener("keydown",function(e){ if(STORY.on && (e.key==="Escape"||e.key==="Enter"||e.key===" ")){ e.preventDefault(); storyEnd(); } }); }
+}
+function storyEnd(){
+  var o=el("ovStory"); if(!STORY.on) return; STORY.on=false; clearTimeout(STORY.t);
+  TITLE.skipped=true; setTimeout(function(){ TITLE.skipped=false; },700);   // the tap that skipped the story must not also start the game
+  TitleScene.cover(false); o.classList.add("out"); setTimeout(function(){ o.hidden=true; Array.prototype.forEach.call(o.querySelectorAll(".st-panel"),function(p){ p.classList.remove("on"); });
+    Array.prototype.forEach.call(o.querySelectorAll("img"),function(im){ im.removeAttribute("src"); }); },650);   // the panels' memory goes back
 }
 function titleIdleOff(){ TITLE.idle.forEach(function(t){ t.kill(); }); TITLE.idle=[]; var o=el("ovTitle"); GS&&GS.set([o.querySelector(".card"),el("btnTitle")],{clearProps:"transform,boxShadow"}); }
 /* ---------- the ending (you win the store run): victory -> Hall of Fame -> credits ----------
