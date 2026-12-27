@@ -86,6 +86,9 @@ def bully_nodes(m):
     fy = mth('SUBTRACT', 1.0, mth('DIVIDE', xyz.outputs['Z'], MODEL_H))
     h, s, v = hsv.outputs['Red'], hsv.outputs['Green'], hsv.outputs['Blue']
     tee = mth('MULTIPLY', mth('MULTIPLY', mth('GREATER_THAN', fy, 0.2), mth('LESS_THAN', fy, 0.64)), mth('MULTIPLY', mth('LESS_THAN', s, 0.2), mth('GREATER_THAN', v, 0.55)))
+    X, Yb, Z = xyz.outputs['X'], xyz.outputs['Y'], xyz.outputs['Z']   # (Blender's object space: glTF x, -z, y)
+    patch = mth('MULTIPLY', mth('MULTIPLY', mth('GREATER_THAN', X, 0.012), mth('LESS_THAN', X, 0.108)),
+                mth('MULTIPLY', mth('MULTIPLY', mth('GREATER_THAN', Z, 0.618), mth('LESS_THAN', Z, 0.685)), mth('LESS_THAN', Yb, -0.015)))   # the EBT patch: plain shirt on the bully (people.js does the same)
     den = mth('MULTIPLY', mth('MULTIPLY', mth('GREATER_THAN', h, 0.52), mth('LESS_THAN', h, 0.72)), mth('GREATER_THAN', s, 0.18))
     kick = mth('MULTIPLY', mth('MULTIPLY', mth('GREATER_THAN', fy, 0.86), mth('GREATER_THAN', s, 0.45)), mth('MAXIMUM', mth('LESS_THAN', h, 0.04), mth('GREATER_THAN', h, 0.93)))
     k = mth('POWER', v, 1.2)
@@ -93,9 +96,9 @@ def bully_nodes(m):
         c = N.new('ShaderNodeCombineColor')
         for i, x in enumerate((r, g, b)): L.new(mth('MULTIPLY', mul, x), c.inputs[i])
         return c.outputs['Color']
-    red = rgb(0.784, 0.125, 0.149, k); gv = mth('MULTIPLY', v, 0.42); char = rgb(1, 1, 1.06, gv); blk = rgb(1, 1, 1, mth('MULTIPLY', v, 0.22))
+    red = rgb(0.784, 0.125, 0.149, k); pred = rgb(0.784, 0.125, 0.149, 0.85); gv = mth('MULTIPLY', v, 0.42); char = rgb(1, 1, 1.06, gv); blk = rgb(1, 1, 1, mth('MULTIPLY', v, 0.22))
     cur = gam.outputs['Color']
-    for fac, col in ((kick, blk), (den, char), (tee, red)):      # later ones win, as the shader's if / else-if order
+    for fac, col in ((kick, blk), (den, char), (tee, red), (patch, pred)):      # later ones win, as the shader's if / else-if order
         mx = N.new('ShaderNodeMix'); mx.data_type = 'RGBA'; L.new(fac, mx.inputs['Factor']); L.new(cur, mx.inputs['A']); L.new(col, mx.inputs['B']); cur = mx.outputs['Result']
     back = N.new('ShaderNodeGamma'); back.inputs['Gamma'].default_value = 2.2; L.new(cur, back.inputs['Color'])
     L.new(back.outputs['Color'], bsdf.inputs['Base Color'])
