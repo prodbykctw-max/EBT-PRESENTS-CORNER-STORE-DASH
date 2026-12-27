@@ -2,7 +2,7 @@
 // node tools-dash3d/look-check.mjs   (needs: npm run dev, playwright-core; CHROME=path)
 import { chromium } from 'playwright-core';
 const b = await chromium.launch({ executablePath: process.env.CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), cost = {};
-for (const q of ['x=1', 'look=real']) {
+for (const q of ['look=first', 'look=real']) {
   const p = await b.newPage({ viewport: { width: 393, height: 852 }, hasTouch: true }), errs = []; p.on('pageerror', (e) => errs.push(String(e))); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 600)); });
   await p.goto((process.env.URL || 'http://localhost:5173') + '/dash3d/index.html?qa&seed=3&touch&' + q); await p.waitForFunction(() => window.__dash?.ready, null, { timeout: 200000 });
   cost[q] = await p.evaluate(() => { const S = __dash, A = S.api, gl = A.renderer.getContext(), px = new Uint8Array(4), out = {}; S.manual = true; A.begin(3); S.hold = true; for (const [n, x, z, yaw] of [['main walkway', 16, 21.5, 0], ['juice aisle', 14.2, 10, Math.PI / 2], ['puddle', 10.3, 6.35, 1.62]]) { Object.assign(S.you, { x, z }); S.yaw = yaw; S.pitch = -0.1; const T = []; for (let i = 0; i < 9; i++) { const t = performance.now(); A.drawFlat(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); T.push(performance.now() - t); } T.sort((a, c) => a - c); out[n] = [+T[4].toFixed(0), A.renderer.info.render.calls]; } return out; });
