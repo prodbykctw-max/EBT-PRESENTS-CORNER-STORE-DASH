@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Store Dash">
-<title>Corner Store Dash — the EBT browser game</title>
+<title>Corner Store Dash: the EBT browser game</title>
 <style>
   :root{ --pink:#E85D9E; --magenta:#C2255C; --gold:#F5C518; --cream:#FFF3E0; --coral:#F08C4B; --navy:#1E2340; --ink:#0A0A0C; }
   *{ box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent;
@@ -86,6 +86,127 @@
   /* desktop (a mouse, no touch screen as the main pointer; Dec 11 2026, owner: "update the instructions for desktop"): the touch lines (.t-touch) give way to the
      keyboard and mouse ones (.t-desk); phones and tablets see exactly what they saw before */
   .t-desk{ display:none; }
+  /* ---- the how-to-play screens as a film title sequence (Dec 27 2026, owner: "make it arty... dynamic... cinematic", not boxes with words).
+     The painted dusk city (drive) / the painted corner store (store) from the title art behind, darkened, drifting in once; letterbox bars;
+     the headline sprayed on in the title's graffiti lettering with a painted swash; the steps come in one by one along a hand-drawn route
+     line; the tip is a taped paper scrap; START is a painted tag with drips. Everything plays ONCE (each time the screen comes up), only
+     START breathes (2.4 s a cycle, smooth: well under 1 change a second). Nothing flashes. Reduced motion: all of it is simply there. */
+  .cine{ background:#000; overflow-x:hidden; padding-top:calc(max(26px,4.5vh) + max(8px, env(safe-area-inset-top))); padding-bottom:calc(max(26px,4.5vh) + max(10px, env(safe-area-inset-bottom))); }
+  .cine > .ht{ margin-top:auto; position:relative; z-index:1; }
+  .cine > .btn{ position:relative; z-index:1; }
+  .cn-bg{ position:fixed; inset:-4%; z-index:0; pointer-events:none; opacity:.85; background-color:#000; background-repeat:no-repeat;
+    background-position:50% 100%; background-size:cover; animation:cnBg 9s cubic-bezier(.23,1,.32,1) both; }
+  .cn-bg[data-art=skyline]{ background-position:50% 48%; }
+  .cn-bg::after{ content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(0,0,0,.45) 0%, rgba(0,0,0,.86) 22%, rgba(0,0,0,.94) 50%, rgba(0,0,0,.92) 78%, rgba(0,0,0,.5) 100%); }
+  @keyframes cnBg{ from{ opacity:0; transform:scale(1.14) translateY(3%); } 30%{ opacity:.85; } to{ opacity:.85; transform:scale(1.03) translateY(0); } }
+  .cn-bar{ position:fixed; left:0; right:0; height:max(26px,4.5vh); background:#000; z-index:2; pointer-events:none; animation:cnBar .55s cubic-bezier(.77,0,.175,1) both; }
+  .cn-bar.top{ top:0; transform-origin:50% 0; } .cn-bar.bot{ bottom:0; transform-origin:50% 100%; }
+  @keyframes cnBar{ from{ transform:scaleY(0); } }
+  .ht.cn{ max-width:380px; gap:10px; padding:max(18px,4vh) 0 4px; }
+  .cn-slate{ align-self:center; font-size:13px; font-weight:700; color:#1a1a1a; background:var(--cream); padding:5px 12px 4px; transform:rotate(-2.5deg);
+    clip-path:polygon(2% 8%,30% 0,62% 6%,98% 0,100% 88%,70% 100%,35% 93%,0 100%); box-shadow:0 2px 0 rgba(0,0,0,.4);
+    animation:cnSlate .45s cubic-bezier(.34,1.56,.64,1) .2s both; }
+  .cn-slate b{ font-family:'Sedgwick Ave Display',Impact,sans-serif; font-weight:400; font-size:15px; color:var(--magenta); margin-left:4px; }
+  @keyframes cnSlate{ from{ opacity:0; transform:translateY(-16px) rotate(-9deg); } }
+  .cn-title{ margin:2px 0 0; font-family:'Sedgwick Ave Display',Impact,'Arial Black',sans-serif; font-weight:400; text-align:center; line-height:1.02; transform:rotate(-2deg); }
+  .cn-title span{ display:block; animation:cnWipe .5s cubic-bezier(.77,0,.175,1) both; }
+  .cn-title .l1{ font-size:clamp(40px,12vw,56px); color:var(--gold); text-shadow:3px 3px 0 var(--navy),5px 6px 0 var(--magenta); animation-delay:.35s; }
+  .cn-title .l2{ font-size:clamp(22px,6.6vw,30px); color:#fff; text-shadow:2px 2px 0 var(--navy),4px 4px 0 rgba(194,37,92,.85); margin-top:2px; animation-delay:.62s; }
+  @keyframes cnWipe{ from{ clip-path:inset(-20% 100% -20% 0); transform:translateX(-10px); } to{ clip-path:inset(-20% -6% -20% -6%); transform:none; } }
+  .cn-swash{ width:72%; height:14px; align-self:center; margin-top:-4px; overflow:visible; }
+  .cn-swash path{ fill:none; stroke:var(--pink); stroke-width:5; stroke-linecap:round; vector-effect:non-scaling-stroke; stroke-dasharray:1 2; stroke-dashoffset:1;
+    animation:cnDraw .5s cubic-bezier(.65,0,.35,1) .95s forwards; }
+  @keyframes cnDraw{ to{ stroke-dashoffset:0; } }
+  .cn-sub{ text-align:center; font-size:15px; font-weight:700; color:var(--cream); animation:cnFade .4s ease-out 1.05s both; }
+  .cn-sub b{ color:var(--gold); }
+  @keyframes cnFade{ from{ opacity:0; transform:translateY(6px); } }
+  .cn-steps{ position:relative; list-style:none; margin:6px 0 0; padding:0 0 0 2px; display:flex; flex-direction:column; gap:12px; }
+  .cn-route{ position:absolute; left:6px; top:14px; bottom:14px; width:28px; height:calc(100% - 28px); overflow:visible; z-index:0; }
+  .cn-route path{ fill:none; stroke:var(--pink); stroke-width:3; stroke-linecap:round; vector-effect:non-scaling-stroke; opacity:.75;
+    stroke-dasharray:1 2; stroke-dashoffset:1; animation:cnDraw 1.1s cubic-bezier(.65,0,.35,1) 1.1s forwards; }
+  .cn-steps li{ position:relative; z-index:1; display:flex; align-items:flex-start; gap:12px; animation:cnStep .45s cubic-bezier(.23,1,.32,1) both; }
+  .cn-steps li:nth-child(2){ animation-delay:1.2s; } .cn-steps li:nth-child(3){ animation-delay:1.42s; } .cn-steps li:nth-child(4){ animation-delay:1.64s; }
+  @keyframes cnStep{ from{ opacity:0; transform:translateX(-22px); } }
+  .cn-n{ flex:0 0 38px; text-align:center; font-family:'Sedgwick Ave Display',Impact,sans-serif; font-weight:400; font-size:40px; line-height:.9;
+    color:var(--pink); text-shadow:2px 2px 0 var(--navy),-1px -1px 0 #000; transform:rotate(-5deg); }
+  .cn-steps li:nth-child(3) .cn-n{ transform:rotate(4deg); } .cn-steps li:nth-child(4) .cn-n{ transform:rotate(-2deg); }
+  .cn-sub, .cn-steps p, .cn-steps small, .cine .ht-keys, .cn-slate{ font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; }
+  .cn-steps p{ margin:0; font-size:15px; font-weight:700; color:var(--cream); line-height:1.25; }
+  .cn-steps em{ font-style:normal; font-family:'Sedgwick Ave Display',Impact,sans-serif; font-size:25px; color:var(--gold); text-shadow:2px 2px 0 var(--navy); margin-right:4px; }
+  .cn-steps small{ display:block; margin-top:3px; font-size:13px; line-height:1.5; color:rgba(255,243,224,.78); font-weight:600; }
+  .cn-note{ align-self:center; margin-top:6px; font-family:'Sedgwick Ave Display',Impact,sans-serif; font-size:19px; color:#1a1a1a; background:#efe6d2;
+    padding:6px 14px 5px; transform:rotate(-1.5deg); position:relative; box-shadow:0 3px 0 rgba(0,0,0,.45);
+    clip-path:polygon(0 6%,18% 0,47% 4%,80% 0,100% 7%,98% 94%,64% 100%,30% 95%,3% 100%);
+    animation:cnNote .5s cubic-bezier(.34,1.56,.64,1) 1.85s both; }
+  .cn-note b{ font-weight:400; color:var(--magenta); }
+  .cn-note::before{ content:""; position:absolute; left:50%; top:-7px; width:54px; height:14px; margin-left:-27px; background:rgba(245,197,24,.55); transform:rotate(3deg); }
+  @keyframes cnNote{ from{ opacity:0; transform:rotate(7deg) scale(.82); } }
+  .cine .ht-keys{ font-size:12px; opacity:.55; animation:cnFade .4s ease-out 2s both; }
+  .btn.cn-go{ font-family:'Sedgwick Ave Display',Impact,sans-serif; font-weight:400; font-size:27px; letter-spacing:0; color:var(--navy);
+    padding:12px 30px 10px; min-height:54px; border:0; border-radius:16px 28px 18px 32px / 24px 14px 30px 16px; box-shadow:0 5px 0 var(--navy);
+    transform:rotate(-1.5deg); margin-top:4px; margin-bottom:auto; animation:cnGo .55s cubic-bezier(.34,1.56,.64,1) 2.05s both, cnBreathe 2.4s ease-in-out 2.7s infinite; }
+  .cn-go::before, .cn-go::after{ content:""; position:absolute; background:var(--gold); border-radius:0 0 6px 6px; top:calc(100% - 4px); }
+  .cn-go::before{ left:22%; width:7px; height:14px; } .cn-go::after{ right:28%; width:6px; height:9px; }
+  .btn.cn-go:active{ transform:rotate(-1.5deg) translateY(3px); box-shadow:0 2px 0 var(--navy); }
+  @keyframes cnGo{ from{ opacity:0; scale:.6; } }
+  @keyframes cnBreathe{ 0%,100%{ scale:1; } 50%{ scale:1.035; } }
+  @media (orientation:landscape) and (max-height:560px){
+    .ht.cn{ max-width:760px; display:grid; grid-template-columns:1fr 1.15fr; column-gap:26px; row-gap:6px; align-items:center; padding-top:max(14px,5vh);
+      grid-template-areas:"slate steps" "title steps" "swash steps" "sub steps" "note steps" "keys steps"; }
+    .cn-slate{ grid-area:slate; justify-self:center; } .cn-note{ justify-self:center; }
+    .cn-slate{ grid-area:slate; } .cn-title{ grid-area:title; } .cn-swash{ grid-area:swash; } .cn-sub{ grid-area:sub; } .cn-note{ grid-area:note; } .cine .ht-keys{ grid-area:keys; }
+    .cn-steps{ grid-area:steps; } .cn-title .l1{ font-size:clamp(32px,6vw,46px); } .cn-steps{ gap:8px; }
+  }
+  @media (max-height:700px) and (orientation:portrait){
+    .ht.cn{ gap:7px; padding-top:max(12px,3vh); } .cn-title .l1{ font-size:clamp(34px,11vw,48px); } .cn-title .l2{ font-size:clamp(19px,6vw,26px); }
+    .cn-steps{ gap:8px; margin-top:2px; } .cn-steps em{ font-size:22px; } .cn-n{ font-size:34px; flex-basis:32px; } .cn-steps p{ font-size:14px; }
+    .cn-steps small{ font-size:12px; line-height:1.4; } .cn-note{ font-size:17px; margin-top:2px; } .btn.cn-go{ font-size:24px; min-height:48px; padding:9px 26px 8px; }
+  }
+  @media (max-height:600px) and (orientation:portrait){
+    .cn-bar{ height:16px; } .cine{ padding-top:24px; padding-bottom:26px; } .cine .ht-keys{ display:none !important; } .cn-sub{ font-size:14px; }
+  }
+  @media (prefers-reduced-motion:reduce){
+    .cn-bg, .cn-bar, .cn-slate, .cn-title span, .cn-sub, .cn-steps li, .cn-note, .cine .ht-keys, .cn-go{ animation:none !important; }
+    .cn-swash path, .cn-route path{ animation:none; stroke-dashoffset:0; }
+  }
+  /* ---- the loading cutscene (Dec 27 2026, owner: "while the game loads we can be playing a cutscene"): six comic panels rendered from the
+     game's own 3D characters (tools-story/), each slides in with a slow push-in, bubbles and sound words in the title's graffiti lettering.
+     Plays once after the title assembles while both games load behind it; a tap or SKIP goes to the title. Panels cross-fade over 0.5 s
+     every ~3 s: nothing flashes. Reduced motion: no push-in, no pops, just the fades. */
+  #ovStory{ position:fixed; inset:0; z-index:40; background:#000; overflow:hidden; opacity:1; transition:opacity .6s ease; }
+  #ovStory[hidden]{ display:none; }
+  #ovStory.out{ opacity:0; pointer-events:none; }
+  .st-frame{ container-type:inline-size; position:absolute; left:50%; top:50%; width:max(100vw, 100vh * 9 / 16); aspect-ratio:9/16; transform:translate(-50%,-50%); }
+  @media (min-aspect-ratio:9/16){ .st-frame{ width:auto; height:100vh; } }
+  .st-panel{ position:absolute; inset:0; opacity:0; transition:opacity .5s ease; overflow:hidden; }
+  .st-panel.on{ opacity:1; }
+  .st-panel img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transform:scale(1.1); transform-origin:50% 45%; }
+  .st-panel.on img{ animation:stPush 4.2s cubic-bezier(.2,.6,.35,1) both; }
+  @keyframes stPush{ from{ transform:scale(1.12) translateY(1.5%); } to{ transform:scale(1.0) translateY(0); } }
+  .st-cap, .st-say, .st-sfx{ position:absolute; font-family:'Sedgwick Ave Display',Impact,sans-serif; font-weight:400; opacity:0; transform:scale(.7);
+    transition:opacity .25s ease var(--d,.4s), transform .45s cubic-bezier(.34,1.56,.64,1) var(--d,.4s); max-width:70%; }
+  .st-panel.on .st-cap, .st-panel.on .st-say, .st-panel.on .st-sfx{ opacity:1; transform:none; }
+  .st-cap{ background:#f5c518; color:#1a1a1a; font-size:clamp(11px,5.2cqw,24px); line-height:1.15; padding:.35em .6em .28em; transform-origin:0 0; rotate:-1.2deg;
+    box-shadow:3px 3px 0 #1E2340; clip-path:polygon(0 3%,100% 0,99% 100%,1% 96%); }
+  .st-say{ background:#fff8ec; color:#14121a; font-size:clamp(12px,5.6cqw,26px); line-height:1.12; padding:.5em .65em .42em; border:3px solid #14121a;
+    border-radius:22px 26px 20px 28px / 26px 20px 28px 22px; transform-origin:30% 100%; box-shadow:3px 4px 0 rgba(0,0,0,.35); }
+  .st-say::after{ content:""; position:absolute; left:26%; bottom:-15px; width:18px; height:18px; background:#fff8ec; border:3px solid #14121a; border-top:0; border-left:0;
+    transform:skewX(28deg) rotate(45deg); }
+  .st-say.tl::after{ left:auto; right:24%; transform:skewX(-28deg) rotate(45deg); }
+  .st-sfx{ font-size:clamp(36px,19cqw,96px); color:#f5c518; line-height:1; transform-origin:50% 60%; rotate:-8deg; letter-spacing:.02em;
+    text-shadow:4px 4px 0 #1E2340, 7px 8px 0 #C2255C, -2px -2px 0 #1E2340, 2px -2px 0 #1E2340, -2px 2px 0 #1E2340; }
+  .st-panel .st-sfx{ transform:scale(1.9); }
+  .st-sfx.run{ color:#fff; rotate:-12deg; }
+  #ovStory .cn-bar{ animation:none; }
+  .st-skip{ position:absolute; right:max(14px, env(safe-area-inset-right)); bottom:calc(max(26px,4.5vh) + max(10px, env(safe-area-inset-bottom))); z-index:3;
+    min-width:64px; min-height:44px; padding:8px 14px 6px; font-family:'Sedgwick Ave Display',Impact,sans-serif; font-size:20px; color:#1a1a1a; background:#efe6d2;
+    border:0; border-radius:4px 7px 5px 8px; rotate:2deg; box-shadow:0 3px 0 rgba(0,0,0,.5); cursor:pointer; }
+  .st-skip:active{ translate:0 2px; box-shadow:0 1px 0 rgba(0,0,0,.5); }
+  .st-skip:focus-visible{ outline:3px solid var(--gold); outline-offset:3px; }
+  @media (prefers-reduced-motion:reduce){
+    .st-panel.on img{ animation:none; transform:none; }
+    .st-cap, .st-say, .st-sfx, .st-panel .st-sfx{ transform:none !important; transition:opacity .3s ease var(--d,.4s); }
+  }
   @media (hover:hover) and (pointer:fine){ .t-touch{ display:none; } .t-desk{ display:inline; } .ht-keys.t-desk{ display:block; } }
   .card{ background:linear-gradient(160deg,var(--pink),var(--magenta));
     border:4px solid var(--navy); box-shadow:0 6px 0 var(--navy), 0 0 0 3px var(--gold);
@@ -200,18 +321,18 @@
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="Corner Store Dash" />
 <meta property="og:url" content="https://ebt-corner-store-dash.prodbykctw.workers.dev/" />
-<meta property="og:title" content="Corner Store Dash — the EBT browser game" />
+<meta property="og:title" content="Corner Store Dash: the EBT browser game" />
 <meta property="og:description" content="Free browser game from EBT (Everything But Trapped): outrun the bully to your car, race him to the corner store, then grab the EBT list before he catches you." />
 <meta property="og:image" content="https://ebt-corner-store-dash.prodbykctw.workers.dev/share.jpg" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta property="og:image:alt" content="Corner Store Dash title screen: EBT PRESENTS CORNER STORE DASH over the corner store" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="Corner Store Dash — the EBT browser game" />
+<meta name="twitter:title" content="Corner Store Dash: the EBT browser game" />
 <meta name="twitter:description" content="Free browser game from EBT (Everything But Trapped): outrun the bully to your car, race him to the corner store, then grab the EBT list before he catches you." />
 <meta name="twitter:image" content="https://ebt-corner-store-dash.prodbykctw.workers.dev/share.jpg" />
 <meta name="twitter:image:alt" content="Corner Store Dash title screen: EBT PRESENTS CORNER STORE DASH over the corner store" />
-<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "VideoGame", "name": "Corner Store Dash", "url": "https://ebt-corner-store-dash.prodbykctw.workers.dev/", "image": "https://ebt-corner-store-dash.prodbykctw.workers.dev/share.jpg", "description": "Corner Store Dash is a free browser game from the EBT (Everything But Trapped) brand. First the bully chases you up the block to your car; then you race him down Auburn Ave to the corner store against a 70-second clock: change lanes one tap at a time, don’t hit the police, grab EBT tokens and park in the spot out front for a bonus. Then you go inside: beat him there and you get a head start before he walks in, otherwise he follows you in. Grab everything on the EBT list without getting caught and pay at a register. Plays on phone or desktop, no download, with a global leaderboard.", "genre": ["Arcade", "Driving", "Chase"], "gamePlatform": "Web browser", "applicationCategory": "Game", "operatingSystem": "Any", "playMode": "SinglePlayer", "inLanguage": "en", "isAccessibleForFree": true, "author": {"@type": "Organization", "name": "PRODBYKCTW LLC", "url": "https://www.instagram.com/prodbykctw/", "founder": {"@type": "Person", "name": "Melvin D. Brown III"}}, "about": {"@type": "MusicGroup", "name": "EBT (Everything But Trapped)"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "What is Corner Store Dash?", "acceptedAnswer": {"@type": "Answer", "text": "A free browser game from the EBT (Everything But Trapped) brand: outrun the bully to your car, race him down Auburn Ave to the corner store without hitting the police and park out front, then grab everything on the EBT list before he catches you and pay at a register."}}, {"@type": "Question", "name": "How do you play?", "acceptedAnswer": {"@type": "Answer", "text": "On foot: drag anywhere on the screen and you run the way you drag, the camera following behind you; the whole street is yours, so run anywhere outside (buildings block you) to your car (hazards flashing); arrows or WASD on a keyboard; the bully shoves you if he catches you. The drive: ◀ ▶ change lanes one per tap, GAS to go, BRAKE to stop (hold to reverse), HORN clears the way; on a keyboard, arrows or WASD, SPACE for the horn, P to pause. Hit a police car and you’re busted. Beat the 70-second clock, grab EBT tokens and park clean for a bonus that carries into the store; the bar at the top shows how far behind you the bully is, and your lead becomes your head start in the store. In the store, drag anywhere on the screen to move (arrows or WASD on a keyboard), grab all 7 items on the EBT list, dodge the bully and pay at any register. You get one continue per run. Scoring: grab items within 4 seconds of each other for a combo (x2, then x3); pay before the bully walks in for +2,000, never get caught for +1,000, and a faster run earns a speed bonus of up to 3,000."}}, {"@type": "Question", "name": "Is there a leaderboard?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. After a run, enter three initials and save your score to the global leaderboard."}}, {"@type": "Question", "name": "What is EBT?", "acceptedAnswer": {"@type": "Answer", "text": "EBT — Everything But Trapped — is an Atlanta brand run by Kema; Corner Store Dash is its standalone game."}}, {"@type": "Question", "name": "Who built it?", "acceptedAnswer": {"@type": "Answer", "text": "RARƎ AGENCY / PRODBYKCTW (Melvin D. Brown III, @prodbyKCTW) with partner Kema."}}, {"@type": "Question", "name": "Is it free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes — no download, no sign-up, plays on phone or desktop."}}]}]</script>
+<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "VideoGame", "name": "Corner Store Dash", "url": "https://ebt-corner-store-dash.prodbykctw.workers.dev/", "image": "https://ebt-corner-store-dash.prodbykctw.workers.dev/share.jpg", "description": "Corner Store Dash is a free browser game from the EBT (Everything But Trapped) brand. First the bully chases you up the block to your car; then you race him down Auburn Ave to the corner store against a 70-second clock: change lanes one tap at a time, don’t hit the police, grab EBT tokens and park in the spot out front for a bonus. Then you go inside: beat him there and you get a head start before he walks in, otherwise he follows you in. Grab everything on the EBT list without getting caught and pay at a register. Plays on phone or desktop, no download, with a global leaderboard.", "genre": ["Arcade", "Driving", "Chase"], "gamePlatform": "Web browser", "applicationCategory": "Game", "operatingSystem": "Any", "playMode": "SinglePlayer", "inLanguage": "en", "isAccessibleForFree": true, "author": {"@type": "Organization", "name": "PRODBYKCTW LLC", "url": "https://www.instagram.com/prodbykctw/", "founder": {"@type": "Person", "name": "Melvin D. Brown III"}}, "about": {"@type": "MusicGroup", "name": "EBT (Everything But Trapped)"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "What is Corner Store Dash?", "acceptedAnswer": {"@type": "Answer", "text": "A free browser game from the EBT (Everything But Trapped) brand: outrun the bully to your car, race him down Auburn Ave to the corner store without hitting the police and park out front, then grab everything on the EBT list before he catches you and pay at a register."}}, {"@type": "Question", "name": "How do you play?", "acceptedAnswer": {"@type": "Answer", "text": "On foot: drag anywhere on the screen and you run the way you drag, the camera following behind you; the whole street is yours, so run anywhere outside (buildings block you) to your car (hazards flashing); arrows or WASD on a keyboard; the bully shoves you if he catches you. The drive: hold left or right to steer, GAS to go, BRAKE to stop (hold to reverse), HORN clears the way; on a keyboard, arrows or WASD, SPACE for the horn, P to pause. Hit a police car and you’re busted. Beat the 70-second clock, grab EBT tokens and park clean for a bonus that carries into the store; the bar at the top shows how far behind you the bully is, and your lead becomes your head start in the store. In the store, drag anywhere on the screen to move (arrows or WASD on a keyboard), grab all 7 items on the EBT list, dodge the bully and pay at any register. You get one continue per run. Scoring: grab items within 4 seconds of each other for a combo (x2, then x3); pay before the bully walks in for +2,000, never get caught for +1,000, and a faster run earns a speed bonus of up to 3,000."}}, {"@type": "Question", "name": "Is there a leaderboard?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. After a run, enter three initials and save your score to the global leaderboard."}}, {"@type": "Question", "name": "What is EBT?", "acceptedAnswer": {"@type": "Answer", "text": "EBT (Everything But Trapped) is an Atlanta brand run by Kema; Corner Store Dash is its standalone game."}}, {"@type": "Question", "name": "Who built it?", "acceptedAnswer": {"@type": "Answer", "text": "RARƎ AGENCY / PRODBYKCTW (Melvin D. Brown III, @prodbyKCTW) with partner Kema."}}, {"@type": "Question", "name": "Is it free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. No download, no sign-up, plays on phone or desktop."}}]}]</script>
 </head>
 <body>
   <div id="loading" role="status">LOADING…</div>
@@ -222,6 +343,18 @@
   </div>
   <div id="stick" aria-hidden="true"><i></i></div>
 
+  <div id="ovStory" aria-label="Story" hidden>
+    <div class="st-frame">
+      <div class="st-panel"><img alt="" data-src="p1.webp"><b class="st-cap" style="left:11%;top:7%">AUBURN AVE.<br>SATURDAY NIGHT.</b><b class="st-say tl" style="left:20%;top:27%;--d:.9s">MY BROTHER'S HOME! GO, GO!</b></div>
+      <div class="st-panel"><img alt="" data-src="p2.webp"><b class="st-sfx" style="left:24%;top:62%;--d:.15s">THUD!</b><b class="st-say" style="left:22%;top:22%;--d:.9s">I'm good... I'm good.</b></div>
+      <div class="st-panel"><img alt="" data-src="p3.webp"><b class="st-cap" style="left:11%;top:7%;--d:.1s">Somebody was waiting.</b><b class="st-say" style="left:15%;top:19%;--d:.8s">AYY. I KNOW YOU GOT THAT BREAD.</b></div>
+      <div class="st-panel"><img alt="" data-src="p4.webp"><b class="st-say" style="left:18%;top:12%;--d:.35s">BRO... ALL I GOT<br>IS MY EBT CARD.</b></div>
+      <div class="st-panel"><img alt="" data-src="p5.webp"><b class="st-say" style="left:14%;top:13%;--d:.3s">THEN THAT CARD<br>IS MINE.</b></div>
+      <div class="st-panel"><img alt="" data-src="p6.webp"><b class="st-sfx run" style="left:14%;top:22%;--d:.2s">RUN!</b><b class="st-cap" style="left:11%;top:79%;--d:.8s">Get to the corner store<br>before he gets that card.</b></div>
+    </div>
+    <i class="cn-bar top" aria-hidden="true"></i><i class="cn-bar bot" aria-hidden="true"></i>
+    <button type="button" class="st-skip" aria-label="Skip the story">SKIP</button>
+  </div>
   <div class="ov" id="ovTitle">
     <div class="card">
       <div class="eyebrow">EBT PRESENTS</div>
@@ -231,38 +364,42 @@
     <div class="credits">Engine sound: DerMeehdrescher / Meehdrescher Studios (CC BY-SA 4.0)<br>Sound effects: BigSoundBank &amp; OpenGameArt (CC0)<br>Car model: Car Concept, Eric Chadwick / Darmstadt Graphics Group (CC BY 4.0), modified<br>Dog: &ldquo;PitBull&rdquo; by Joseph AYYAD (CC BY 4.0), pigeon: &ldquo;Pigeon&rdquo; by kenchoo after NMC BC (CC BY), both modified<br>Map data © OpenStreetMap contributors<br>Shopping cart: &ldquo;Shopping Cart&rdquo; by AdrianXY (CC BY 4.0), modified<br>Title font: Sedgwick Ave Display (SIL OFL 1.1)</div>
   </div>
 
-  <div class="ov" id="ovDriveHow" data-solid>
-    <div class="ht">
-      <div class="ht-eye">STEP 1 OF 2 &middot; THE DRIVE</div>
-      <h2 class="ht-title">BEAT HIM <span>TO THE STORE</span></h2>
-      <div class="ht-sub">THE <b>BULLY</b>'S ON YOUR HEELS</div>
-      <ol class="ht-rows">
-        <li><i class="ht-n">1</i><p><b>RUN</b> TO YOUR CAR<small><span class="t-touch">DRAG ANYWHERE &middot; BUILDINGS BLOCK YOU</span><span class="t-desk">ARROWS / WASD, OR CLICK AND DRAG &middot; BUILDINGS BLOCK YOU</span></small></p></li>
-        <li><i class="ht-n">2</i><p><b>DRIVE</b> TO THE STORE<small><span class="t-touch">HOLD LEFT / RIGHT TO STEER &middot; LET GO TO STRAIGHTEN<br>GAS TO GO &middot; BRAKE TO STOP (HOLD = REVERSE) &middot; HORN CLEARS THE WAY</span><span class="t-desk">LEFT / RIGHT (A / D) TO STEER &middot; LET GO TO STRAIGHTEN<br>UP (W) = GAS &middot; DOWN (S) = BRAKE, HOLD TO REVERSE<br>SPACE = HORN, CLEARS THE WAY</span></small></p></li>
-        <li><i class="ht-n">3</i><p><b>PARK</b> IN THE SPOT<small>DON'T HIT THE POLICE</small></p></li>
+  <div class="ov cine" id="ovDriveHow" data-solid>
+    <div class="cn-bg" data-art="skyline" aria-hidden="true"></div><i class="cn-bar top" aria-hidden="true"></i><i class="cn-bar bot" aria-hidden="true"></i>
+    <div class="ht cn">
+      <div class="cn-slate">Part 1 <b>the drive</b></div>
+      <h2 class="cn-title"><span class="l1">BEAT HIM</span><span class="l2">TO THE STORE</span></h2>
+      <svg class="cn-swash" viewBox="0 0 300 22" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M6 15C52 8 98 13 142 9S226 5 294 11"/></svg>
+      <div class="cn-sub">The <b>bully</b>'s on your heels</div>
+      <ol class="cn-steps"><svg class="cn-route" viewBox="0 0 20 100" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M9 4C12 14 6 22 10 33S13 47 9 55 7 70 11 79 8 92 10 97"/></svg>
+        <li><b class="cn-n">1</b><div><p><em>RUN</em> to your car</p><small><span class="t-touch">Drag anywhere. Buildings block you.</span><span class="t-desk">Arrows / WASD, or click and drag. Buildings block you.</span></small></div></li>
+        <li><b class="cn-n">2</b><div><p><em>DRIVE</em> to the store</p><small><span class="t-touch">Hold left or right to steer, let go to straighten. Gas to go, brake to stop (hold it to reverse). The horn clears the way.</span><span class="t-desk">Left / right (A / D) to steer, let go to straighten. Up (W) is gas, down (S) brakes, hold it to reverse. Space is the horn.</span></small></div></li>
+        <li><b class="cn-n">3</b><div><p><em>PARK</em> in the spot</p><small>Don't hit the police.</small></div></li>
       </ol>
-      <div class="ht-perk">BEAT HIM THERE = <b>HEAD START</b> IN THE STORE</div>
-      <div class="ht-keys t-touch">ARROWS / WASD &middot; SPACE = HORN &middot; P = PAUSE</div>
-      <div class="ht-keys t-desk">P OR ESC = PAUSE</div>
+      <div class="cn-note">Beat him there = <b>head start</b> in the store</div>
+      <div class="ht-keys t-touch">Keyboard: arrows / WASD, space = horn, P = pause</div>
+      <div class="ht-keys t-desk">P or Esc pauses</div>
     </div>
-    <button class="btn" id="btnDrive">START DRIVE</button>
+    <button class="btn cn-go" id="btnDrive"><span>START DRIVE</span></button>
   </div>
 
-  <div class="ov" id="ovHow" data-solid>
-    <div class="ht">
-      <div class="ht-eye">STEP 2 OF 2 &middot; THE STORE</div>
-      <h2 class="ht-title">GRAB IT ALL <span>BEFORE HE CATCHES YOU</span></h2>
-      <div class="ht-sub"><span class="t-touch">DRAG ANYWHERE TO MOVE</span><span class="t-desk">ARROWS / WASD, OR CLICK AND DRAG, TO MOVE</span></div>
-      <ol class="ht-rows">
-        <li><i class="ht-n">1</i><p><b>GRAB</b> EVERYTHING ON THE EBT LIST<small>ITEMS BACK TO BACK (4 S) = COMBO x2, x3</small></p></li>
-        <li><i class="ht-n">2</i><p><b>DODGE</b> THE BULLY<small>RED RING UNDER HIM = HE'S LUNGING. SIDESTEP<br>1 CONTINUE PER RUN &middot; ITEMS KEPT</small></p></li>
-        <li><i class="ht-n">3</i><p><b>CHECKOUT</b> TO WIN<small>PAY BEFORE HE GETS IN = +2,000 &middot; NEVER CAUGHT = +1,000</small></p></li>
+  <div class="ov cine" id="ovHow" data-solid>
+    <div class="cn-bg" data-art="store" aria-hidden="true"></div><i class="cn-bar top" aria-hidden="true"></i><i class="cn-bar bot" aria-hidden="true"></i>
+    <div class="ht cn">
+      <div class="cn-slate">Part 2 <b>the store</b></div>
+      <h2 class="cn-title"><span class="l1">GRAB IT ALL</span><span class="l2">BEFORE HE CATCHES YOU</span></h2>
+      <svg class="cn-swash" viewBox="0 0 300 22" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M6 15C52 8 98 13 142 9S226 5 294 11"/></svg>
+      <div class="cn-sub"><span class="t-touch">Drag anywhere to move</span><span class="t-desk">Arrows / WASD, or click and drag, to move</span></div>
+      <ol class="cn-steps"><svg class="cn-route" viewBox="0 0 20 100" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M9 4C12 14 6 22 10 33S13 47 9 55 7 70 11 79 8 92 10 97"/></svg>
+        <li><b class="cn-n">1</b><div><p><em>GRAB</em> everything on the EBT list</p><small>Items back to back (within 4 s) = combo x2, x3.</small></div></li>
+        <li><b class="cn-n">2</b><div><p><em>DODGE</em> the bully</p><small>Red ring under him = he's lunging. Sidestep. 1 continue per run, you keep your items.</small></div></li>
+        <li><b class="cn-n">3</b><div><p><em>CHECK OUT</em> to win</p><small>Pay before he gets in = +2,000. Never caught = +1,000.</small></div></li>
       </ol>
-      <div class="ht-perk"><b>FASTER RUN</b> = BIGGER SCORE</div>
-      <div class="ht-keys t-touch">ARROWS / WASD &middot; P = PAUSE</div>
-      <div class="ht-keys t-desk">P OR ESC = PAUSE</div>
+      <div class="cn-note"><b>Faster run</b> = bigger score</div>
+      <div class="ht-keys t-touch">Keyboard: arrows / WASD, P = pause</div>
+      <div class="ht-keys t-desk">P or Esc pauses</div>
     </div>
-    <button class="btn" id="btnStart">START RUN</button>
+    <button class="btn cn-go" id="btnStart"><span>START RUN</span></button>
   </div>
 
   <div class="ov" id="ovEnd">
@@ -868,9 +1005,10 @@ function seg(){ return gag.seg; }
 
 /* ---- the loop ---- */
 function render(){ if(!L) return; draw(); frames++; }
+var covered=false;                        // the loading cutscene (csd.js storyPlay) is over the title: nothing is drawn, so the games loading behind get the time
 function tick(ts){
   raf=0;
-  if(!running) return;
+  if(!running || covered) return;
   if(!host||!host.classList.contains("on")){ halt(); return; }       // the title is gone: nothing left running, layers freed
   if(document.hidden){ last=0; return; }                              // tab hidden: not rescheduled; visibilitychange restarts it
   var dt=last? Math.min(0.1,(ts-last)/1000) : 0.016; last=ts;
@@ -891,7 +1029,7 @@ function halt(){
   L=null; STILL=null; gag.t=-1; freeArt(); if(cv){ cv.width=1; cv.height=1; }
   clearTimeout(SG.tm); SG.tm=0; SG.cv=null;
 }
-function onVis(){ if(!document.hidden&&running&&!raf){ last=0; acc=0; raf=requestAnimationFrame(tick); } }
+function onVis(){ if(!document.hidden&&running&&!raf&&!covered){ last=0; acc=0; raf=requestAnimationFrame(tick); } }
 function onResize(){
   if(!cv||!host||!L) return; clearTimeout(rsz);
   rsz=setTimeout(function(){ if(!L||!host.classList.contains("on")) return; measure(); bake(); if(gag.t>=0) gag.t=-1; g=cv.getContext("2d"); render(); },140);
@@ -927,12 +1065,13 @@ function settle(){                      // a tap during the intro: every layer i
 }
 function signGo(){ SG.go=true; if(!SG.hold&&SG.at>T) SG.at=T; }      // the title has assembled (or was skipped): the sign starts its cycle (unless the games are still loading: signWait)
 function signWait(){ SG.hold=true; SG.at=1e9; SG.ph=0; }
+function cover(on){ covered=!!on; if(!covered&&running&&!raf&&!document.hidden){ last=0; acc=0; render(); raf=requestAnimationFrame(tick); } }
 function signReady(){                     // both games are loaded: CORNER STORE fades to TAP TO START now (the cycle starts at its first fade), then swaps every 2 s as before
   if(!SG.hold) return; SG.hold=false;
   if(SG.go&&SG.at>T){ SG.at=T-SG_HOLD; if(reduced){ SG.ph=1; if(L) render(); sgTimer(); } }
 }
 return {
-  start:start, settle:settle, stop:halt, signGo:signGo, signWait:signWait, signReady:signReady, get signHeld(){ return SG.hold; },
+  start:start, settle:settle, stop:halt, signGo:signGo, signWait:signWait, signReady:signReady, cover:cover, get signHeld(){ return SG.hold; },
   get frames(){ return frames; }, get running(){ return running; }, get T(){ return T; },
   _sign:function(m,noGlow){ SG.test=(m===0||m)? m : null; SG.noGlow=!!noGlow; if(L) render(); },     // test hook: force a sign picture ("orig"|"tap"|0..1), glow off; _sign() releases it
   _signAt:function(t){ var T0=T, a=SG.at, h=SG.test; T=t; SG.at=0; SG.test=null; var m=signMode(); T=T0; SG.at=a; SG.test=h; return m; },
@@ -1147,8 +1286,16 @@ function glideFrom(btn){   // the button's centre in viewport pixels (the overla
   var x=r.left+r.width/2, y=r.top+r.height/2;
   return {x:x,y:y,org:x+"px "+y+"px"};
 }
+function cineArt(o){   // the how-to-play screens' painted background (shell2.html .cn-bg): the title's own art, set when the screen first comes up
+  var bg=o.querySelector(".cn-bg[data-art]"); if(!bg || bg.style.backgroundImage) return;
+  var src=(typeof TITLE_ART_SRC!=="undefined")? TITLE_ART_SRC[bg.getAttribute("data-art")] : "";
+  if(src && src.length>40) bg.style.backgroundImage='url("'+src+'")';
+}
 function overlayIn(o,contentDelay,from,turned){
+  if(o.classList.contains("cine")) cineArt(o);
   if(!MOTION){ o.classList.add("ready"); return; }
+  // the film-title how-to-play screens play their own entrance (shell2.html, CSS, once per showing): nothing here moves them
+  if(o.classList.contains("cine")){ GS.killTweensOf(o); GS.killTweensOf(o.children); GS.set(o,{pointerEvents:"auto",opacity:1}); o.classList.add("ready"); return; }
   GS.killTweensOf(o); GS.killTweensOf(o.children);
   GS.set(o,{pointerEvents:"auto"});
   var solid=o.hasAttribute("data-solid"), g=glideFrom(from);
@@ -1181,6 +1328,7 @@ function overlayOut(o){
 function springButtons(){
   if(!MOTION) return;
   Array.prototype.forEach.call(document.querySelectorAll("button"),function(b){
+    if(b.classList.contains("cn-go")) return;   // the how-to-play START tags press with CSS (shell2.html .cn-go:active): GSAP would bake their CSS grow-in into the transform
     var dip=b.classList.contains("btn")?3:1;
     b.addEventListener("pointerdown",function(){ GS.to(b,{scale:0.93,y:dip,duration:0.08,ease:"power2.out",overwrite:"auto"}); });
     var up=function(){ GS.to(b,{scale:1,y:0,duration:0.55,ease:"elastic.out(1,0.45)",overwrite:"auto"}); };
@@ -1835,7 +1983,7 @@ function collect(it){
   // (after the race he's outside until his time comes, so a pickup doesn't summon him; without the race, your first
   // pickup is what sets him off, as before)
   if(!S.active && !S.bullyOutside){ S.active=true; S.aggroT=AGGRO_RAMP; bubble(bully.x,bully.y-92,"HEY! MY SNACKS!",1.4); sfx.alert(); haptic(HAP.alert); }
-  if(S.nGot===ITEMS.length){ bubble(player.x,player.y-96,"CHECKOUT! →",1.6); sfx.register(); haptic(HAP.listDone); }
+  if(S.nGot===ITEMS.length){ bubble(player.x,player.y-96,"CHECKOUT!",1.6); sfx.register(); haptic(HAP.listDone); }
 }
 function caught(){
   if(S.mode!=="play") return;
@@ -1898,7 +2046,7 @@ function endScreen(won){
     line([nb("ITEMS "+commas(S.itemPts)+((S.comboMax||1)>1? " (COMBO x"+S.comboMax+")" : "")), nb("CHECKOUT "+CHECKOUT_PTS), nb("SPEED BONUS +"+commas(S.timeBonus||0))].join(" · "));
     if(S.beatOut) line("BEAT HIM OUT +"+commas(BEAT_OUT),true);
     if(S.noCatch) line("NEVER CAUGHT +"+commas(NO_CATCH),true);
-  } else el("endSub").textContent = canCont? "1 CONTINUE LEFT — ITEMS KEPT" : "ITEMS: "+S.nGot+" / "+ITEMS.length;
+  } else el("endSub").textContent = canCont? "1 CONTINUE LEFT. ITEMS KEPT" : "ITEMS: "+S.nGot+" / "+ITEMS.length;
   el("finalScore").textContent=String(S.score).padStart(6,"0");
   el("ovEnd").classList.toggle("won",!!won);
   el("btnCredits").style.display=won?"":"none";
@@ -1957,6 +2105,7 @@ function titleAssemble(){
     GS.killTweensOf([card,eye,dash,btn,cr,ld].concat(letters));
     main.textContent=word; GS.set([card,eye,dash,btn,cr],{clearProps:"all"}); ld.style.display="none";
     o.classList.add("ready"); TitleScene.signGo();
+    if(!TITLE.skipped) storyPlay();   // the loading cutscene (story below): both games build behind it
     // idle: the card floats and sways a little, the button glows (with the painted street the button is the invisible hit area over the store sign: no glow box; the sign's own light pulses in titlescene.js)
     TITLE.idle=[GS.to(card,{y:-4,rotation:0.35,duration:2.2,ease:"sine.inOut",yoyo:true,repeat:-1})];
     if(!o.classList.contains("art")) TITLE.idle.push(GS.fromTo(btn,{boxShadow:"0 4px 0 #1E2340, 0 0 0 rgba(245,197,24,0)"},{boxShadow:"0 4px 0 #1E2340, 0 0 20px rgba(245,197,24,.85)",duration:0.8,ease:"sine.inOut",yoyo:true,repeat:-1}));
@@ -1964,6 +2113,44 @@ function titleAssemble(){
   TITLE.finish=function(){ if(TITLE.tl) TITLE.tl.progress(1); finish(); TitleScene.settle(); };
   o.addEventListener("pointerdown",function skip(){ if(TITLE.done){ o.removeEventListener("pointerdown",skip); return; }
     TITLE.skipped=true; setTimeout(function(){ TITLE.skipped=false; },700); TITLE.finish(); },true);
+}
+/* ---------- the loading cutscene ----------
+   Dec 27 2026, owner: "while the game loads we can be playing a cutscene": he jumps out of a girl's apartment window, the bully's waiting,
+   thinks he's got money for the corner store, but all he's got is the EBT card. Six comic panels (public/story/, rendered in Blender from
+   the game's own characters by tools-story/build_panels.py + finish.py) over the title, played once after the title card assembles, which is
+   when the drive starts building behind it (schedulePrepare waits for TITLE.done). A tap anywhere, or SKIP, goes to the title; at the end the
+   title is underneath and its sign turns to TAP TO START when both games are ready (titleReady), as before. Only timers and CSS run here,
+   so the build behind it isn't starved. Panels that don't load in time: the story is skipped. ?nostory turns it off. */
+var STORY={on:false,i:-1,t:null,ms:[3400,2600,3200,3300,2900,3800]};
+function storyBase(){ return DRIVE_URL.replace(/drive\/drive\.js$/,"story/"); }
+function storyPlay(){
+  var o=el("ovStory"); if(!o || STORY.on || /[?&]nostory\b/.test(location.search) || S.mode!=="title") return;
+  var panels=o.querySelectorAll(".st-panel"), imgs=o.querySelectorAll(".st-panel img"), base=storyBase(), left=imgs.length, bad=false, started=false;
+  var go=function(){ if(started) return; started=true; if(bad || S.mode!=="title" || !el("ovTitle").classList.contains("on")) return;
+    STORY.on=true; o.classList.add("out"); o.hidden=false;                                     // fades in over the title (0.6 s), never a hard cut
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){ if(STORY.on) o.classList.remove("out"); }); });
+    setTimeout(function(){ if(STORY.on) TitleScene.cover(true); },650); next(); };
+  Array.prototype.forEach.call(imgs,function(im,k){
+    im.onload=function(){ if(--left===0) go(); };
+    im.onerror=function(){ bad=true; go(); };
+    im.src=base+im.getAttribute("data-src"); });
+  setTimeout(function(){ if(left>0){ bad=true; go(); } },2500);   // slow network: straight to the title, as before
+  function next(){
+    if(!STORY.on) return;
+    var k=++STORY.i; if(k>=panels.length){ storyEnd(); return; }
+    panels[k].classList.add("on"); if(k>0) setTimeout(function(){ panels[k-1].classList.remove("on"); },520);
+    STORY.t=setTimeout(next,STORY.ms[k]);
+  }
+  if(!o._wired){ o._wired=true;
+    o.addEventListener("pointerdown",function(e){ if(STORY.on){ e.preventDefault(); storyEnd(); } });   // (.out has pointer-events:none: during the first 0.6 s fade-in a tap goes to the title underneath, which is ready)
+    o.querySelector(".st-skip").addEventListener("click",function(){ storyEnd(); });
+    document.addEventListener("keydown",function(e){ if(STORY.on && (e.key==="Escape"||e.key==="Enter"||e.key===" ")){ e.preventDefault(); storyEnd(); } }); }
+}
+function storyEnd(quiet){
+  var o=el("ovStory"); if(!STORY.on) return; STORY.on=false; clearTimeout(STORY.t);
+  if(!quiet){ TITLE.skipped=true; setTimeout(function(){ TITLE.skipped=false; },700); }   // the tap that skipped the story must not also start the game
+  TitleScene.cover(false); o.classList.add("out"); setTimeout(function(){ o.hidden=true; Array.prototype.forEach.call(o.querySelectorAll(".st-panel"),function(p){ p.classList.remove("on"); });
+    Array.prototype.forEach.call(o.querySelectorAll("img"),function(im){ im.removeAttribute("src"); }); },650);   // the panels' memory goes back
 }
 function titleIdleOff(){ TITLE.idle.forEach(function(t){ t.kill(); }); TITLE.idle=[]; var o=el("ovTitle"); GS&&GS.set([o.querySelector(".card"),el("btnTitle")],{clearProps:"transform,boxShadow"}); }
 /* ---------- the ending (you win the store run): victory -> Hall of Fame -> credits ----------
@@ -3064,13 +3251,13 @@ function submitScore(){
   el("lbNote").textContent="SAVING…";
   function offline(){
     localLB.push(entry); localLB.sort(function(a,b){return b.score-a.score;});
-    renderBoard(localLB,entry,"OFFLINE — SAVED ON THIS DEVICE ONLY");
+    renderBoard(localLB,entry,"OFFLINE. SAVED ON THIS DEVICE ONLY");
   }
   // the server answered "no" (a 4xx: the score failed its checks, or too many tries): that is not being offline
   function rejected(status,j){
     try{ console.warn("score not accepted",status,j&&j.error); }catch(e){}
-    if(status===429){ el("submitRow").style.display=""; el("lbNote").textContent="TOO MANY TRIES — TRY AGAIN IN A MINUTE"; }
-    else renderBoard(localLB,null,"SCORE NOT ACCEPTED — NOT SAVED");
+    if(status===429){ el("submitRow").style.display=""; el("lbNote").textContent="TOO MANY TRIES. TRY AGAIN IN A MINUTE"; }
+    else renderBoard(localLB,null,"SCORE NOT ACCEPTED. NOT SAVED");
   }
   fetch(API_BASE+"/api/scores",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
     .then(function(r){ return r.json().catch(function(){return null;}).then(function(j){
@@ -3083,7 +3270,7 @@ function submitScore(){
       return fetch(API_BASE+"/api/scores?limit=10").then(function(r){return r.json();}).then(function(top){
         var rows=(top.scores||[]).map(function(x){return {initials:String(x.name),score:Number(x.score)};});
         var inTop=rows.some(function(x){return x.initials===entry.initials&&x.score===entry.score;});
-        renderBoard(rows,entry,"YOU RANKED #"+res.rank+(inTop?"":" — TOP 10 SHOWN"));
+        renderBoard(rows,entry,"YOU RANKED #"+res.rank+(inTop?"":". TOP 10 SHOWN"));
       });
     })
     .catch(offline);
@@ -3354,7 +3541,7 @@ function init(){
   setTimeout(fit,300); setTimeout(fit,1000);
   // TAP TO START -> the drive's how-to-play -> START DRIVE -> the drive -> at the store, the store's how-to-play
   // -> START RUN -> the run. With no drive (opened from disk, ?nodrive) it goes straight to the store's.
-  el("btnTitle").addEventListener("click",function(){ if(TITLE.skipped){ TITLE.skipped=false; return; } if(!TITLE.done) return; titleIdleOff(); hide("ovTitle"); if(driveAvailable()){ storeView(false); show("ovDriveHow",0,el("btnTitle")); prepOnHow(); } else showStoreHow(null,el("btnTitle")); });
+  el("btnTitle").addEventListener("click",function(){ if(TITLE.skipped){ TITLE.skipped=false; return; } if(!TITLE.done) return; storyEnd(true); titleIdleOff(); hide("ovTitle"); if(driveAvailable()){ storeView(false); show("ovDriveHow",0,el("btnTitle")); prepOnHow(); } else showStoreHow(null,el("btnTitle")); });
   el("btnDrive").addEventListener("click",function(){ sfx.start(); startWithDrive(); });
   el("btnStart").addEventListener("click",function(){ if(store3dPending()) return; sfx.start(); startStoreRun(); });   // (the button waits for the 3D store, store3dGate)
   springButtons();

@@ -15,6 +15,7 @@
     "test:dash3d": "node --test tests/dash3d.test.mjs",
     "test:worker": "node --test tests/worker.test.mjs",
     "build:standalone": "node standalone/build.mjs",
+    "test:look": "node scripts/anti-ai-check.mjs",
     "lighthouse": "npx --yes lighthouse http://localhost:5173 --preset=desktop --only-categories=performance,accessibility,best-practices,seo --output=html --output-path=./lighthouse-report.html"
   },
   "devDependencies": {

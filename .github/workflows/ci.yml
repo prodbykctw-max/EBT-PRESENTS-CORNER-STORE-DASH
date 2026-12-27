@@ -17,6 +17,8 @@ jobs:
           node-version: '20'
       - name: Install
         run: npm ci --no-audit --no-fund
+      - name: Anti-AI check (visible text, share tags, FAQ, game strings, CSS)
+        run: npm run test:look
       - name: Map + gameplay QA
         run: npm run qa
       - name: Leaderboard Worker tests

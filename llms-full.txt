@@ -1,4 +1,4 @@
-# Corner Store Dash — full reference
+# Corner Store Dash: full reference
 
 Last updated: 2026-10-06
 Play / canonical URL: https://ebt-corner-store-dash.prodbykctw.workers.dev/
@@ -24,7 +24,7 @@ A standalone game presented by EBT (Everything But Trapped), the Atlanta brand r
 - Grab EBT tokens on the way.
 - Bonus (carried into the store run): 50 per second left on the clock, 25 per EBT token, 50 per near miss, +500 for a clean park, +300 for a drive with no hits.
 - Run out of time and you walk the rest of the way in (no bonus).
-- Touch controls: hold ◀ ▶ to steer (the car turns into the move and straightens when you let go); GAS to go; BRAKE to stop (hold to reverse); HORN clears the way.
+- Touch controls: hold left or right to steer (the car turns into the move and straightens when you let go); GAS to go; BRAKE to stop (hold to reverse); HORN clears the way.
 - Keyboard: arrows or WASD, SPACE = horn, P = pause.
 
 ### 2. The store
@@ -52,13 +52,13 @@ Q: Is there a leaderboard?
 A: Yes. After a run, enter three initials and save your score to the global leaderboard.
 
 Q: What is EBT?
-A: EBT — Everything But Trapped — is an Atlanta brand run by Kema; Corner Store Dash is its standalone game.
+A: EBT (Everything But Trapped) is an Atlanta brand run by Kema; Corner Store Dash is its standalone game.
 
 Q: Who built it?
 A: RARƎ AGENCY / PRODBYKCTW (Melvin D. Brown III, @prodbyKCTW) with partner Kema.
 
 Q: Is it free?
-A: Yes — no download, no sign-up, plays on phone or desktop.
+A: Yes. No download, no sign-up, plays on phone or desktop.
 
 ## Links
 

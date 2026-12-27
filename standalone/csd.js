@@ -195,8 +195,16 @@ function glideFrom(btn){   // the button's centre in viewport pixels (the overla
   var x=r.left+r.width/2, y=r.top+r.height/2;
   return {x:x,y:y,org:x+"px "+y+"px"};
 }
+function cineArt(o){   // the how-to-play screens' painted background (shell2.html .cn-bg): the title's own art, set when the screen first comes up
+  var bg=o.querySelector(".cn-bg[data-art]"); if(!bg || bg.style.backgroundImage) return;
+  var src=(typeof TITLE_ART_SRC!=="undefined")? TITLE_ART_SRC[bg.getAttribute("data-art")] : "";
+  if(src && src.length>40) bg.style.backgroundImage='url("'+src+'")';
+}
 function overlayIn(o,contentDelay,from,turned){
+  if(o.classList.contains("cine")) cineArt(o);
   if(!MOTION){ o.classList.add("ready"); return; }
+  // the film-title how-to-play screens play their own entrance (shell2.html, CSS, once per showing): nothing here moves them
+  if(o.classList.contains("cine")){ GS.killTweensOf(o); GS.killTweensOf(o.children); GS.set(o,{pointerEvents:"auto",opacity:1}); o.classList.add("ready"); return; }
   GS.killTweensOf(o); GS.killTweensOf(o.children);
   GS.set(o,{pointerEvents:"auto"});
   var solid=o.hasAttribute("data-solid"), g=glideFrom(from);
@@ -229,6 +237,7 @@ function overlayOut(o){
 function springButtons(){
   if(!MOTION) return;
   Array.prototype.forEach.call(document.querySelectorAll("button"),function(b){
+    if(b.classList.contains("cn-go")) return;   // the how-to-play START tags press with CSS (shell2.html .cn-go:active): GSAP would bake their CSS grow-in into the transform
     var dip=b.classList.contains("btn")?3:1;
     b.addEventListener("pointerdown",function(){ GS.to(b,{scale:0.93,y:dip,duration:0.08,ease:"power2.out",overwrite:"auto"}); });
     var up=function(){ GS.to(b,{scale:1,y:0,duration:0.55,ease:"elastic.out(1,0.45)",overwrite:"auto"}); };
@@ -883,7 +892,7 @@ function collect(it){
   // (after the race he's outside until his time comes, so a pickup doesn't summon him; without the race, your first
   // pickup is what sets him off, as before)
   if(!S.active && !S.bullyOutside){ S.active=true; S.aggroT=AGGRO_RAMP; bubble(bully.x,bully.y-92,"HEY! MY SNACKS!",1.4); sfx.alert(); haptic(HAP.alert); }
-  if(S.nGot===ITEMS.length){ bubble(player.x,player.y-96,"CHECKOUT! →",1.6); sfx.register(); haptic(HAP.listDone); }
+  if(S.nGot===ITEMS.length){ bubble(player.x,player.y-96,"CHECKOUT!",1.6); sfx.register(); haptic(HAP.listDone); }
 }
 function caught(){
   if(S.mode!=="play") return;
@@ -946,7 +955,7 @@ function endScreen(won){
     line([nb("ITEMS "+commas(S.itemPts)+((S.comboMax||1)>1? " (COMBO x"+S.comboMax+")" : "")), nb("CHECKOUT "+CHECKOUT_PTS), nb("SPEED BONUS +"+commas(S.timeBonus||0))].join(" · "));
     if(S.beatOut) line("BEAT HIM OUT +"+commas(BEAT_OUT),true);
     if(S.noCatch) line("NEVER CAUGHT +"+commas(NO_CATCH),true);
-  } else el("endSub").textContent = canCont? "1 CONTINUE LEFT — ITEMS KEPT" : "ITEMS: "+S.nGot+" / "+ITEMS.length;
+  } else el("endSub").textContent = canCont? "1 CONTINUE LEFT. ITEMS KEPT" : "ITEMS: "+S.nGot+" / "+ITEMS.length;
   el("finalScore").textContent=String(S.score).padStart(6,"0");
   el("ovEnd").classList.toggle("won",!!won);
   el("btnCredits").style.display=won?"":"none";
@@ -1005,6 +1014,7 @@ function titleAssemble(){
     GS.killTweensOf([card,eye,dash,btn,cr,ld].concat(letters));
     main.textContent=word; GS.set([card,eye,dash,btn,cr],{clearProps:"all"}); ld.style.display="none";
     o.classList.add("ready"); TitleScene.signGo();
+    if(!TITLE.skipped) storyPlay();   // the loading cutscene (story below): both games build behind it
     // idle: the card floats and sways a little, the button glows (with the painted street the button is the invisible hit area over the store sign: no glow box; the sign's own light pulses in titlescene.js)
     TITLE.idle=[GS.to(card,{y:-4,rotation:0.35,duration:2.2,ease:"sine.inOut",yoyo:true,repeat:-1})];
     if(!o.classList.contains("art")) TITLE.idle.push(GS.fromTo(btn,{boxShadow:"0 4px 0 #1E2340, 0 0 0 rgba(245,197,24,0)"},{boxShadow:"0 4px 0 #1E2340, 0 0 20px rgba(245,197,24,.85)",duration:0.8,ease:"sine.inOut",yoyo:true,repeat:-1}));
@@ -1012,6 +1022,44 @@ function titleAssemble(){
   TITLE.finish=function(){ if(TITLE.tl) TITLE.tl.progress(1); finish(); TitleScene.settle(); };
   o.addEventListener("pointerdown",function skip(){ if(TITLE.done){ o.removeEventListener("pointerdown",skip); return; }
     TITLE.skipped=true; setTimeout(function(){ TITLE.skipped=false; },700); TITLE.finish(); },true);
+}
+/* ---------- the loading cutscene ----------
+   Dec 27 2026, owner: "while the game loads we can be playing a cutscene": he jumps out of a girl's apartment window, the bully's waiting,
+   thinks he's got money for the corner store, but all he's got is the EBT card. Six comic panels (public/story/, rendered in Blender from
+   the game's own characters by tools-story/build_panels.py + finish.py) over the title, played once after the title card assembles, which is
+   when the drive starts building behind it (schedulePrepare waits for TITLE.done). A tap anywhere, or SKIP, goes to the title; at the end the
+   title is underneath and its sign turns to TAP TO START when both games are ready (titleReady), as before. Only timers and CSS run here,
+   so the build behind it isn't starved. Panels that don't load in time: the story is skipped. ?nostory turns it off. */
+var STORY={on:false,i:-1,t:null,ms:[3400,2600,3200,3300,2900,3800]};
+function storyBase(){ return DRIVE_URL.replace(/drive\/drive\.js$/,"story/"); }
+function storyPlay(){
+  var o=el("ovStory"); if(!o || STORY.on || /[?&]nostory\b/.test(location.search) || S.mode!=="title") return;
+  var panels=o.querySelectorAll(".st-panel"), imgs=o.querySelectorAll(".st-panel img"), base=storyBase(), left=imgs.length, bad=false, started=false;
+  var go=function(){ if(started) return; started=true; if(bad || S.mode!=="title" || !el("ovTitle").classList.contains("on")) return;
+    STORY.on=true; o.classList.add("out"); o.hidden=false;                                     // fades in over the title (0.6 s), never a hard cut
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){ if(STORY.on) o.classList.remove("out"); }); });
+    setTimeout(function(){ if(STORY.on) TitleScene.cover(true); },650); next(); };
+  Array.prototype.forEach.call(imgs,function(im,k){
+    im.onload=function(){ if(--left===0) go(); };
+    im.onerror=function(){ bad=true; go(); };
+    im.src=base+im.getAttribute("data-src"); });
+  setTimeout(function(){ if(left>0){ bad=true; go(); } },2500);   // slow network: straight to the title, as before
+  function next(){
+    if(!STORY.on) return;
+    var k=++STORY.i; if(k>=panels.length){ storyEnd(); return; }
+    panels[k].classList.add("on"); if(k>0) setTimeout(function(){ panels[k-1].classList.remove("on"); },520);
+    STORY.t=setTimeout(next,STORY.ms[k]);
+  }
+  if(!o._wired){ o._wired=true;
+    o.addEventListener("pointerdown",function(e){ if(STORY.on){ e.preventDefault(); storyEnd(); } });   // (.out has pointer-events:none: during the first 0.6 s fade-in a tap goes to the title underneath, which is ready)
+    o.querySelector(".st-skip").addEventListener("click",function(){ storyEnd(); });
+    document.addEventListener("keydown",function(e){ if(STORY.on && (e.key==="Escape"||e.key==="Enter"||e.key===" ")){ e.preventDefault(); storyEnd(); } }); }
+}
+function storyEnd(quiet){
+  var o=el("ovStory"); if(!STORY.on) return; STORY.on=false; clearTimeout(STORY.t);
+  if(!quiet){ TITLE.skipped=true; setTimeout(function(){ TITLE.skipped=false; },700); }   // the tap that skipped the story must not also start the game
+  TitleScene.cover(false); o.classList.add("out"); setTimeout(function(){ o.hidden=true; Array.prototype.forEach.call(o.querySelectorAll(".st-panel"),function(p){ p.classList.remove("on"); });
+    Array.prototype.forEach.call(o.querySelectorAll("img"),function(im){ im.removeAttribute("src"); }); },650);   // the panels' memory goes back
 }
 function titleIdleOff(){ TITLE.idle.forEach(function(t){ t.kill(); }); TITLE.idle=[]; var o=el("ovTitle"); GS&&GS.set([o.querySelector(".card"),el("btnTitle")],{clearProps:"transform,boxShadow"}); }
 /* ---------- the ending (you win the store run): victory -> Hall of Fame -> credits ----------
@@ -2112,13 +2160,13 @@ function submitScore(){
   el("lbNote").textContent="SAVING\u2026";
   function offline(){
     localLB.push(entry); localLB.sort(function(a,b){return b.score-a.score;});
-    renderBoard(localLB,entry,"OFFLINE \u2014 SAVED ON THIS DEVICE ONLY");
+    renderBoard(localLB,entry,"OFFLINE. SAVED ON THIS DEVICE ONLY");
   }
   // the server answered "no" (a 4xx: the score failed its checks, or too many tries): that is not being offline
   function rejected(status,j){
     try{ console.warn("score not accepted",status,j&&j.error); }catch(e){}
-    if(status===429){ el("submitRow").style.display=""; el("lbNote").textContent="TOO MANY TRIES \u2014 TRY AGAIN IN A MINUTE"; }
-    else renderBoard(localLB,null,"SCORE NOT ACCEPTED \u2014 NOT SAVED");
+    if(status===429){ el("submitRow").style.display=""; el("lbNote").textContent="TOO MANY TRIES. TRY AGAIN IN A MINUTE"; }
+    else renderBoard(localLB,null,"SCORE NOT ACCEPTED. NOT SAVED");
   }
   fetch(API_BASE+"/api/scores",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
     .then(function(r){ return r.json().catch(function(){return null;}).then(function(j){
@@ -2131,7 +2179,7 @@ function submitScore(){
       return fetch(API_BASE+"/api/scores?limit=10").then(function(r){return r.json();}).then(function(top){
         var rows=(top.scores||[]).map(function(x){return {initials:String(x.name),score:Number(x.score)};});
         var inTop=rows.some(function(x){return x.initials===entry.initials&&x.score===entry.score;});
-        renderBoard(rows,entry,"YOU RANKED #"+res.rank+(inTop?"":" \u2014 TOP 10 SHOWN"));
+        renderBoard(rows,entry,"YOU RANKED #"+res.rank+(inTop?"":". TOP 10 SHOWN"));
       });
     })
     .catch(offline);
@@ -2402,7 +2450,7 @@ function init(){
   setTimeout(fit,300); setTimeout(fit,1000);
   // TAP TO START -> the drive's how-to-play -> START DRIVE -> the drive -> at the store, the store's how-to-play
   // -> START RUN -> the run. With no drive (opened from disk, ?nodrive) it goes straight to the store's.
-  el("btnTitle").addEventListener("click",function(){ if(TITLE.skipped){ TITLE.skipped=false; return; } if(!TITLE.done) return; titleIdleOff(); hide("ovTitle"); if(driveAvailable()){ storeView(false); show("ovDriveHow",0,el("btnTitle")); prepOnHow(); } else showStoreHow(null,el("btnTitle")); });
+  el("btnTitle").addEventListener("click",function(){ if(TITLE.skipped){ TITLE.skipped=false; return; } if(!TITLE.done) return; storyEnd(true); titleIdleOff(); hide("ovTitle"); if(driveAvailable()){ storeView(false); show("ovDriveHow",0,el("btnTitle")); prepOnHow(); } else showStoreHow(null,el("btnTitle")); });
   el("btnDrive").addEventListener("click",function(){ sfx.start(); startWithDrive(); });
   el("btnStart").addEventListener("click",function(){ if(store3dPending()) return; sfx.start(); startStoreRun(); });   // (the button waits for the 3D store, store3dGate)
   springButtons();

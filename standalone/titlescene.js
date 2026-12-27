@@ -549,9 +549,10 @@ function seg(){ return gag.seg; }
 
 /* ---- the loop ---- */
 function render(){ if(!L) return; draw(); frames++; }
+var covered=false;                        // the loading cutscene (csd.js storyPlay) is over the title: nothing is drawn, so the games loading behind get the time
 function tick(ts){
   raf=0;
-  if(!running) return;
+  if(!running || covered) return;
   if(!host||!host.classList.contains("on")){ halt(); return; }       // the title is gone: nothing left running, layers freed
   if(document.hidden){ last=0; return; }                              // tab hidden: not rescheduled; visibilitychange restarts it
   var dt=last? Math.min(0.1,(ts-last)/1000) : 0.016; last=ts;
@@ -572,7 +573,7 @@ function halt(){
   L=null; STILL=null; gag.t=-1; freeArt(); if(cv){ cv.width=1; cv.height=1; }
   clearTimeout(SG.tm); SG.tm=0; SG.cv=null;
 }
-function onVis(){ if(!document.hidden&&running&&!raf){ last=0; acc=0; raf=requestAnimationFrame(tick); } }
+function onVis(){ if(!document.hidden&&running&&!raf&&!covered){ last=0; acc=0; raf=requestAnimationFrame(tick); } }
 function onResize(){
   if(!cv||!host||!L) return; clearTimeout(rsz);
   rsz=setTimeout(function(){ if(!L||!host.classList.contains("on")) return; measure(); bake(); if(gag.t>=0) gag.t=-1; g=cv.getContext("2d"); render(); },140);
@@ -608,12 +609,13 @@ function settle(){                      // a tap during the intro: every layer i
 }
 function signGo(){ SG.go=true; if(!SG.hold&&SG.at>T) SG.at=T; }      // the title has assembled (or was skipped): the sign starts its cycle (unless the games are still loading: signWait)
 function signWait(){ SG.hold=true; SG.at=1e9; SG.ph=0; }
+function cover(on){ covered=!!on; if(!covered&&running&&!raf&&!document.hidden){ last=0; acc=0; render(); raf=requestAnimationFrame(tick); } }
 function signReady(){                     // both games are loaded: CORNER STORE fades to TAP TO START now (the cycle starts at its first fade), then swaps every 2 s as before
   if(!SG.hold) return; SG.hold=false;
   if(SG.go&&SG.at>T){ SG.at=T-SG_HOLD; if(reduced){ SG.ph=1; if(L) render(); sgTimer(); } }
 }
 return {
-  start:start, settle:settle, stop:halt, signGo:signGo, signWait:signWait, signReady:signReady, get signHeld(){ return SG.hold; },
+  start:start, settle:settle, stop:halt, signGo:signGo, signWait:signWait, signReady:signReady, cover:cover, get signHeld(){ return SG.hold; },
   get frames(){ return frames; }, get running(){ return running; }, get T(){ return T; },
   _sign:function(m,noGlow){ SG.test=(m===0||m)? m : null; SG.noGlow=!!noGlow; if(L) render(); },     // test hook: force a sign picture ("orig"|"tap"|0..1), glow off; _sign() releases it
   _signAt:function(t){ var T0=T, a=SG.at, h=SG.test; T=t; SG.at=0; SG.test=null; var m=signMode(); T=T0; SG.at=a; SG.test=h; return m; },
