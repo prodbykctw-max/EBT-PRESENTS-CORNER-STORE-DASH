@@ -1291,6 +1291,7 @@ function cineArt(o){   // the how-to-play screens' painted background (shell2.ht
   var src=(typeof TITLE_ART_SRC!=="undefined")? TITLE_ART_SRC[bg.getAttribute("data-art")] : "";
   if(src && src.length>40) bg.style.backgroundImage='url("'+src+'")';
 }
+function cineFree(o){ var bg=o.classList.contains("cine")&&o.querySelector(".cn-bg[data-art]"); if(bg) bg.style.backgroundImage=""; }   // the painting's memory goes back once the screen is gone
 function overlayIn(o,contentDelay,from,turned){
   if(o.classList.contains("cine")) cineArt(o);
   if(!MOTION){ o.classList.add("ready"); return; }
@@ -1320,7 +1321,7 @@ function overlayOut(o){
   GS.killTweensOf(o); GS.killTweensOf(o.children);
   o._leaving=true; GS.set(o,{pointerEvents:"none"});
   var g=o.hasAttribute("data-solid")?null:glideFrom(o._from);   // back into the button it came out of
-  var v={opacity:0,duration:g?0.2:SCREEN_FADE,ease:g?"power2.in":"power1.inOut",onComplete:function(){ o._leaving=false; o.classList.remove("on"); GS.set(o,{clearProps:"opacity,pointerEvents,transform,transformOrigin"}); }};
+  var v={opacity:0,duration:g?0.2:SCREEN_FADE,ease:g?"power2.in":"power1.inOut",onComplete:function(){ o._leaving=false; o.classList.remove("on"); cineFree(o); GS.set(o,{clearProps:"opacity,pointerEvents,transform,transformOrigin"}); }};
   if(g){ v.scale=0.55; v.transformOrigin=g.org; }
   GS.to(o,v);
 }
@@ -2385,7 +2386,7 @@ function driveCover(mount){
 function hideNow(id){
   var o=el(id); if(!o.classList.contains("on")) return;
   if(GS){ GS.killTweensOf(o); GS.killTweensOf(o.children); GS.set(o,{clearProps:"opacity,pointerEvents"}); GS.set(o.children,{clearProps:"transform,opacity"}); }
-  o._leaving=false; o.classList.remove("on");
+  o._leaving=false; o.classList.remove("on"); cineFree(o);
 }
 function startWithDrive(){
   if(!driveAvailable()){ showStoreHow(null); return; }
@@ -3300,7 +3301,7 @@ function hide(id){
   var o=el(id);
   if(!o.classList.contains("on")||o._leaving) return;
   var back=KBD&&o.contains(document.activeElement)?o._from:null;
-  if(MOTION) overlayOut(o); else o.classList.remove("on");
+  if(MOTION) overlayOut(o); else { o.classList.remove("on"); cineFree(o); }
   if(back){ try{ back.focus({preventScroll:true}); }catch(e){} }
 }
 /* Follow camera. The board used to be shrunk to fit the whole store on screen, which made everyone tiny on a
