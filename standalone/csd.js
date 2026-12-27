@@ -195,8 +195,16 @@ function glideFrom(btn){   // the button's centre in viewport pixels (the overla
   var x=r.left+r.width/2, y=r.top+r.height/2;
   return {x:x,y:y,org:x+"px "+y+"px"};
 }
+function cineArt(o){   // the how-to-play screens' painted background (shell2.html .cn-bg): the title's own art, set when the screen first comes up
+  var bg=o.querySelector(".cn-bg[data-art]"); if(!bg || bg.style.backgroundImage) return;
+  var src=(typeof TITLE_ART_SRC!=="undefined")? TITLE_ART_SRC[bg.getAttribute("data-art")] : "";
+  if(src && src.length>40) bg.style.backgroundImage='url("'+src+'")';
+}
 function overlayIn(o,contentDelay,from,turned){
+  if(o.classList.contains("cine")) cineArt(o);
   if(!MOTION){ o.classList.add("ready"); return; }
+  // the film-title how-to-play screens play their own entrance (shell2.html, CSS, once per showing): nothing here moves them
+  if(o.classList.contains("cine")){ GS.killTweensOf(o); GS.killTweensOf(o.children); GS.set(o,{pointerEvents:"auto",opacity:1}); o.classList.add("ready"); return; }
   GS.killTweensOf(o); GS.killTweensOf(o.children);
   GS.set(o,{pointerEvents:"auto"});
   var solid=o.hasAttribute("data-solid"), g=glideFrom(from);
@@ -229,6 +237,7 @@ function overlayOut(o){
 function springButtons(){
   if(!MOTION) return;
   Array.prototype.forEach.call(document.querySelectorAll("button"),function(b){
+    if(b.classList.contains("cn-go")) return;   // the how-to-play START tags press with CSS (shell2.html .cn-go:active): GSAP would bake their CSS grow-in into the transform
     var dip=b.classList.contains("btn")?3:1;
     b.addEventListener("pointerdown",function(){ GS.to(b,{scale:0.93,y:dip,duration:0.08,ease:"power2.out",overwrite:"auto"}); });
     var up=function(){ GS.to(b,{scale:1,y:0,duration:0.55,ease:"elastic.out(1,0.45)",overwrite:"auto"}); };
