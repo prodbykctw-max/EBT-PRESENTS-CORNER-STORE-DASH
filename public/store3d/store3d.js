@@ -12,6 +12,7 @@ import { GLTFLoader } from '../drive/vendor/GLTFLoader.js';
 import { MeshoptDecoder } from '../drive/vendor/meshopt_decoder.module.js';
 import * as SkeletonUtils from '../drive/vendor/SkeletonUtils.js';
 import { RealLook } from '../drive/real-post.js';
+import { POLISH } from '../drive/polish.js';
 import { makeBullyMaterial, makeStandClip, makeRunClip, addArmSwing, ARMS, MODEL_H, PLAYER_H, BULLY_H } from '../drive/people.js';
 import * as T from './textures.js';
 import { useAtlas, productGeometry } from './products.js';
@@ -177,6 +178,7 @@ export class Store3D {
     lap(TM, 'structureLights'); await yieldNow(); SYNC = true; this.buildSidewalk(concD, concN); lap(TM, 'sidewalk'); this.buildDecals(whiteUV); lap(TM, 'decals'); await yieldNow(); SYNC = true; this.buildItems(); this.buildHighlight(); lap(TM, 'items');
     await off(Promise.all([this.loadPeople(), this.loadItemModels()])); SYNC = true; lap(TM, 'people'); await yieldNow(); SYNC = true;
     this.applyTune();   // the store's light and colour (TUNE): the game uses exactly what the preview page shows
+    if (POLISH) { const { addPolish } = await off(import('./polish.js')); SYNC = true; addPolish(this); lap(TM, 'polish'); }   // ?fx=new only (store3d/polish.js)
     this.resize(this.view.w, this.view.h);
     return this;
   }
@@ -435,7 +437,8 @@ export class Store3D {
 
   async loadPeople() {
     const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
-    const gltf = await loader.loadAsync(new URL('character.glb', this.base).href);
+    // ?fx=new: the 5,000-triangle copy (low-poly-optimizer shrink.py, outline within 97% from 8 angles; the drive's close camera keeps the full one)
+    const gltf = await loader.loadAsync(POLISH ? new URL('character_lite.glb', import.meta.url).href : new URL('character.glb', this.base).href);
     gltf.scene.traverse((o) => { if (o.isMesh && o.material?.isMeshStandardMaterial) { o.material.roughness = 0.82; o.material.envMapIntensity = 0.85; } });   // real.js upgradeCharacter
     const walk0 = gltf.animations.find((a) => a.name === 'walk'), clips = { walk: addArmSwing(walk0, gltf.scene, ARMS.walk), run: addArmSwing(makeRunClip(walk0), gltf.scene, ARMS.run), stand: makeStandClip(walk0) };
     this.shadowCam = new THREE.Camera(); this.shadowCam.matrixAutoUpdate = false; this.shadowCam.layers.set(1);
@@ -543,6 +546,43 @@ export class Store3D {
     for (const g of this.items) if (g.visible) { g.userData.ring.material.opacity = 0.55 + 0.25 * sw; g.userData.inner.position.y = 0.32 + (motion ? 0.05 * Math.sin(this.t * Math.PI * 0.9) : 0); }
     this.renderer.info.reset();
     withoutRandom(() => { this.renderShadows(); this.look.render(); });
+    if (!this._trimmed && !this.key.shadow.needsUpdate) this.trimHidden();   // the static shadow map is drawn: from now on only the camera sees the store
+  }
+  /**
+   * Drop every static triangle that can never face the camera (Dec 27 2026). The camera only ever slides (setView): it always looks down
+   * the same line at 45 degrees from 8000 m, so a face turned away from that line (the backs of shelves, boxes and products, anything
+   * facing the far wall) is always culled by the GPU anyway and only costs vertex work. The pixels are identical. Done after the first
+   * frame, because the key light's shadow map (drawn once) renders BACK faces and needs the whole shape.
+   */
+  trimHidden() {
+    this._trimmed = true;
+    const V = new THREE.Vector3(0, Math.sin(ELEV), Math.cos(ELEV)), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), nm = new THREE.Matrix3();
+    let before = 0, after = 0;
+    this.scene.traverse((o) => {
+      if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || !/^static:|^decals$/.test(o.name)) return;
+      const mat = o.material, g = o.geometry;
+      if (Array.isArray(mat) || mat.side !== THREE.FrontSide || g.index || g.groups.length || g.morphAttributes.position || !g.attributes.position) return;
+      o.updateMatrixWorld(true); nm.getNormalMatrix(o.matrixWorld);
+      const P = g.attributes.position, n = P.count / 3, flip = o.matrixWorld.determinant() < 0 ? -1 : 1, keep = [];
+      for (let t = 0; t < n; t++) {
+        a.fromBufferAttribute(P, t * 3); b.fromBufferAttribute(P, t * 3 + 1); c.fromBufferAttribute(P, t * 3 + 2);
+        b.sub(a); c.sub(a); const f = b.cross(c);   // the winding's normal (what the GPU culls by), in model space
+        if (f.lengthSq() === 0) continue;           // no area: never drawn
+        f.applyMatrix3(nm).normalize();
+        if (flip * f.dot(V) > -0.01) keep.push(t);  // ~0.6 degrees of margin; the lens is within 0.1 degree of parallel across the screen
+      }
+      before += n; after += keep.length;
+      if (keep.length === n) return;
+      const ng = new THREE.BufferGeometry();
+      for (const [k, at] of Object.entries(g.attributes)) {
+        const s = at.itemSize, src = at.array, dst = new src.constructor(keep.length * 3 * s);
+        keep.forEach((t, i) => dst.set(src.subarray(t * 3 * s, (t + 1) * 3 * s), i * 3 * s));
+        ng.setAttribute(k, new THREE.BufferAttribute(dst, s, at.normalized));
+      }
+      ng.boundingSphere = g.boundingSphere; ng.boundingBox = g.boundingBox;
+      o.geometry = ng; g.dispose();
+    });
+    this.timings.trim = { before, after };
   }
   stats() { const i = this.renderer.info; return { triangles: i.render.triangles, calls: i.render.calls, geometries: i.memory.geometries, textures: i.memory.textures, stock: this.structure.info.stockCount }; }
 }

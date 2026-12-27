@@ -8,6 +8,7 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/meshopt_decoder.module.js';
 import { buildCitySteps, makeGround, toV3, rayTargets, setBackHero } from './city.js';
 import { pace } from './steps.js';
+import { POLISH } from './polish.js';
 import { PHONE_LIGHT_ON, PHONE_LIGHT } from './phone.js';
 import { useBakedSetback } from './setback.js';
 import { LEVEL, standOn } from './levels.js';
@@ -218,6 +219,15 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
 
   // ---------- renderer / scene ----------
   root.insertAdjacentHTML('beforeend', RL ? HUD_HTML_REAL : HUD_HTML);
+  // ?fx=new (polish.js): the HUD and pads as solid, worn things instead of see-through glass (drive.css, '.drive-root.fx'), and the steering
+  // arrows drawn by hand (slightly uneven lines) instead of the stock chevron. Without the switch nothing here runs.
+  if (POLISH) {
+    root.classList.add('fx');
+    const HAND = { left: 'M16.2 4.6C13.4 7.1 10.6 9.6 7.4 11.8c3.1 2.6 6 5.1 8.5 7.7', right: 'M8 4.4c2.9 2.4 5.8 4.9 8.7 7.5-2.9 2.6-5.6 5.1-8.4 7.9' };
+    for (const k of ['left', 'right']) root.querySelectorAll(`.dp.${k} svg path`).forEach((q) => q.setAttribute('d', HAND[k]));
+    // words, not stock arrow glyphs, on the buttons
+    for (const [sel, txt] of [['[data-skip]', 'SKIP'], ['[data-quit]', 'SKIP DRIVE'], ['[data-restart]', 'RESTART'], ['[data-resume]', 'RESUME']]) root.querySelectorAll(sel).forEach((q) => { q.textContent = txt; });
+  }
   // antialias off on the CANVAS only: the scene is drawn (with MSAA) into the look pass's own target (look.js), and
   // the canvas only ever receives one full-screen quad, which multisampling can't change by a single pixel. A
   // multisampled canvas just cost a full-screen MSAA buffer and a resolve every frame.
@@ -1166,8 +1176,8 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
     integrate(me, dt);
     moveSolid(me, true);
     trail.push(me.x, me.y);
-    if (!found && footT > 0.3 && footT < 0.5) setHint('Drag to run — get to your car');   // (straight away: there's no button on screen to tell you)
-    if (!found && doorDist(me) < 14) { found = true; audio.token(); setHint('That’s your ride — get in!'); }
+    if (!found && footT > 0.3 && footT < 0.5) setHint(POLISH ? 'Drag to run. Get to your car.' : 'Drag to run — get to your car');   // (straight away: there's no button on screen to tell you)
+    if (!found && doorDist(me) < 14) { found = true; audio.token(); setHint(POLISH ? 'That’s your ride. Get in!' : 'That’s your ride — get in!'); }
     // the bully: a beat to clock you, then he runs you down; catching you is a shove, not the end
     him.pause = Math.max(0, him.pause - dt);
     const go = footT > FOOT.bullyGo && him.pause <= 0;
@@ -1471,9 +1481,9 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
       for (const h of ev.honks || []) { const g = Math.max(0, 1 - h.d / 45) * 0.45; if (g > 0.05) { audio.honkAt(g); if (h.skid) audio.skid(g); } }
       if (ev.nearMiss) { nearMisses += ev.nearMiss; pop('NEAR MISS +50'); audio.whoosh(); haptic(HAP.nearMiss); }
       if (ev.tokens) { tokens += ev.tokens; pop('+' + ev.tokens * 25); audio.token(); haptic(HAP.token, 60); bump(tokBox); }
-      if (approaching) setHint(Math.abs(car.d - spot.d) < spotW / 2 ? 'Drive into the P' : 'Pull right to the curb ▸');
+      if (approaching) setHint(Math.abs(car.d - spot.d) < spotW / 2 ? 'Drive into the P' : (POLISH ? 'Pull right to the curb' : 'Pull right to the curb ▸'));
       if (state === 'driving' && approaching && car.v < 0.3 && Math.abs(car.s - spot.s) < 2) park();
-      if (state === 'driving' && t <= 0) { t = 0; state = 'late'; Object.assign(result, { hits, tokens, nearMisses, bully: raceResult() }); flash('TOO LATE — walk it in', 2600); endT = 0; }
+      if (state === 'driving' && t <= 0) { t = 0; state = 'late'; Object.assign(result, { hits, tokens, nearMisses, bully: raceResult() }); flash(POLISH ? 'TOO LATE. Walk it in.' : 'TOO LATE — walk it in', 2600); endT = 0; }
     } else if (state === 'busted') {   // the street carries on around you while the police pull up
       trams.update(dt, car); world.update(dt, car, drove, 0);
       endT += dt;
