@@ -1,13 +1,13 @@
 // The eight-step look (Dec 27 2026, owner: the "Claude + Blender" alley reel, instagram.com/reel/Dghw8jDp18B, "make this a skill and apply it
 // to the corner store 3-D version"). The reel's order: 1 model, 2 base colour, 3 texture, 4 shading (wet, shiny or dull), 5 lighting (a warm
 // lamp against a cool one), 6 fog (now you can see the light), 7 rain (drops, splashes, rings), 8 post. Ours, indoors and still bright.
-// `?look=real` turns it on; without it store.js, post.js and main.js draw exactly what they drew before.
+// The look for everybody since Dec 27 2026 (owner's pick). `?look=first` brings back the look before it, drawn exactly as it was.
 // No flashing (CLAUDE.md): the only things that move are dust, and one drip every DRIP.every seconds with a soft ring a hand wide.
 import * as THREE from '../drive/vendor/three.module.min.js';
 import { W, D, H, FIXTURES, SOLIDS, TALL, PANELS, PROPS, STOCK } from './map.js';
 const Q = new URLSearchParams(globalThis.location?.search || ''), LOW = !!globalThis.matchMedia?.('(pointer: coarse)').matches || Q.has('touch');
 /** one-line knobs. step: draw only up to this step (`&step=1..8`, for the breakdown pictures) */
-export const LOOK = { on: Q.get('look') === 'real', step: +(Q.get('step') || 8), low: LOW, haze: 0.0062, dust: LOW ? 130 : 260, shaft: 0.06, floor: 1, puddle: 1.02 };
+export const LOOK = { on: Q.get('look') !== 'first', step: +(Q.get('step') || 8), low: LOW, haze: 0.0062, dust: LOW ? 130 : 260, shaft: 0.06, floor: 1, puddle: 1.02 };
 export const DRIP = { every: 3.2, x: PROPS.wet.x + 0.62, z: PROPS.wet.z + 0.1 };
 const at = (n) => LOOK.on && LOOK.step >= n, f = (v) => v.toFixed(4), v2 = (a, b) => `vec2(${f(a)},${f(b)})`;
 export const has = at;
