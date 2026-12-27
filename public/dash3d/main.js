@@ -16,6 +16,7 @@ import { Sound } from './sound.js';
 import { Headset } from './vr.js';
 import { drawMap } from './minimap.js';
 import { Glow, sameSide } from './glow.js';
+import { has as hazy } from './look.js';
 import { Folk, talk, SOUR, drawFolk } from './people.js';
 
 const $ = (i) => document.getElementById(i), Q = new URLSearchParams(location.search), touch = matchMedia('(pointer: coarse)').matches || Q.has('touch'), QA = Q.has('qa'); document.body.classList.toggle('t', touch);
@@ -24,7 +25,7 @@ const canvas = $('gl');
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { $('start').innerHTML = '<span>NO 3D HERE</span>'; $('keys').textContent = 'This browser has 3D graphics turned off.'; throw e; }
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.setClearColor(0x000000);
-const scene = new THREE.Scene(); scene.background = new THREE.Color(0); scene.fog = new THREE.FogExp2(0x000000, 1 / 36);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0); scene.fog = hazy(6) ? new THREE.FogExp2(0x8a8378, 1 / 58) : new THREE.FogExp2(0x000000, 1 / 36);
 const camera = new THREE.PerspectiveCamera(66, 1, 0.04, 60), rig = new THREE.Group(); rig.add(camera); scene.add(rig);
 const hemi = new THREE.HemisphereLight(0xfff8f2, 0x3a3630, 1), sun = new THREE.DirectionalLight(0xfff6ee, 1); sun.position.set(0.3, 3, 0.8); scene.add(hemi, sun, sun.target);
 const tape = new Tape(renderer, { samples: touch ? 2 : 4, low: touch }), snd = new Sound(), store = new Store(scene, (p) => prog(p * 0.8));

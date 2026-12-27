@@ -2,6 +2,7 @@
 // ceiling panels (which are on, which are dead) with the shelves casting real shadow into it. One small shader draws everything static.
 import * as THREE from '../drive/vendor/three.module.min.js';
 import * as A from './art.js';
+import * as K from './look.js';
 import { W, D, H, L1, FIXTURES, REGISTERS, PADS, STOCK, CARTS, PILLARS, PROPS, PANELS, TALL, BOXES, SHELF_Y, DEPTH, DOOR, heroGap, clearLine } from './map.js';
 const hash = A.hash, srgb = new THREE.Color(), lin = (h) => { srgb.set(h); return [srgb.r, srgb.g, srgb.b]; };
 const cache = new Map(), C = (h) => (Array.isArray(h) ? h : cache.get(h) || (cache.set(h, lin(h)), cache.get(h)));
@@ -13,11 +14,11 @@ export function lightMap() {
   const val = new Float32Array(nx * nz * 2), ok = new Uint8Array(nx * nz);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const x = (i + 0.5) * c, z = (j + 0.5) * c, k = j * nx + i; if (solid(x, z)) continue; ok[k] = 1; let on = 0, fl = 0;
-    for (const p of PANELS) { if (p.state === 'dead') continue; const r2 = (p.x - x) ** 2 + (p.z - z) ** 2; if (r2 > 64) continue; let v = 0; for (const o of [-0.25, 0.25]) if (clearLine(x, z, p.x + o, p.z + o * 0.6)) v += 0.5; if (!v) continue; const h = 1.95, e = 0.92 * v * (h * h * h * h) / Math.pow(h * h + r2, 2); if (p.state === 'flicker') fl += e; else on += e; }
+    for (const p of PANELS) { if (p.state === 'dead') continue; const r2 = (p.x - x) ** 2 + (p.z - z) ** 2; if (r2 > 64) continue; let v = 0; for (const o of [-0.25, 0.25]) if (clearLine(x, z, p.x + o, p.z + o * 0.6)) v += 0.5; if (!v) continue; const h = K.has(5) ? 1.72 : 1.95, e = (K.has(5) ? 0.95 : 0.92) * v * (h * h * h * h) / Math.pow(h * h + r2, 2); if (p.state === 'flicker') fl += e; else on += e; }
     val[k * 2] = on; val[k * 2 + 1] = fl;
   }
   for (let pass = 0; pass < 3; pass++) { const add = []; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; if (ok[k]) continue; let a = 0, b = 0, n = 0; for (const [q, w] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const I = i + q, J = j + w; if (I < 0 || J < 0 || I >= nx || J >= nz || !ok[J * nx + I]) continue; a += val[(J * nx + I) * 2]; b += val[(J * nx + I) * 2 + 1]; n++; } if (n) add.push([k, a / n, b / n]); } for (const [k, a, b] of add) { val[k * 2] = a; val[k * 2 + 1] = b; ok[k] = 1; } }
-  for (let k = 0; k < nx * nz; k++) { d[k * 4] = Math.min(255, val[k * 2] / LM.scale * 255); d[k * 4 + 1] = Math.min(255, val[k * 2 + 1] / LM.scale * 255); d[k * 4 + 3] = 255; }
+  for (let k = 0; k < nx * nz; k++) { d[k * 4] = Math.min(255, val[k * 2] / LM.scale * 255); d[k * 4 + 1] = Math.min(255, val[k * 2 + 1] / LM.scale * 255); if (K.has(5)) d[k * 4 + 2] = K.coldAt((k % nx + 0.5) * c, (Math.floor(k / nx) + 0.5) * c) * 255; d[k * 4 + 3] = 255; }
   const t = new THREE.DataTexture(d, nx, nz); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
   const at = (x, z) => { const k = Math.max(0, Math.min(nz - 1, Math.floor(z / c))) * nx + Math.max(0, Math.min(nx - 1, Math.floor(x / c))); return [val[k * 2], val[k * 2 + 1]]; };
   return { tex: t, at };
@@ -25,14 +26,15 @@ export function lightMap() {
 /** the panels as the shiny floor sees them: soft squares of light on the floor plan */
 function panelMap() {
   const s = 24, c = document.createElement('canvas'); c.width = W * s; c.height = D * s; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'lighter';
-  for (const p of PANELS) { if (p.state === 'dead') continue; const R = 0.75 * s, q = g.createRadialGradient(p.x * s, p.z * s, R * 0.25, p.x * s, p.z * s, R), k = p.state === 'flicker' ? '0,255,0' : '255,0,0'; q.addColorStop(0, `rgba(${k},1)`); q.addColorStop(1, `rgba(${k},0)`); g.fillStyle = q; g.fillRect(p.x * s - R, p.z * s - R, R * 2, R * 2); }
+  for (const p of PANELS) { if (p.state === 'dead') continue; if (K.has(4)) { g.fillStyle = p.state === 'flicker' ? 'rgba(0,255,0,.125)' : 'rgba(255,0,0,.125)'; for (let i = 0; i < 8; i++) { const a = (0.22 + i * 0.024) * s; g.fillRect(p.x * s - a, p.z * s - a, a * 2, a * 2); } continue; } const R = 0.75 * s, q = g.createRadialGradient(p.x * s, p.z * s, R * 0.25, p.x * s, p.z * s, R), k = p.state === 'flicker' ? '0,255,0' : '255,0,0'; q.addColorStop(0, `rgba(${k},1)`); q.addColorStop(1, `rgba(${k},0)`); g.fillStyle = q; g.fillRect(p.x * s - R, p.z * s - R, R * 2, R * 2); }
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; return t;
 }
 
 // ---- the shader ----
-export const U = { uLM: { value: null }, uPan: { value: null }, uFlick: { value: 1 }, uFog: { value: 30 }, uAmb: { value: 0.2 }, uFlash: { value: 0 }, uFPos: { value: new THREE.Vector3() }, uFDir: { value: new THREE.Vector3(0, 0, -1) }, uDirect: { value: 0 }, uTime: { value: 0 } };
+export const U = { uLM: { value: null }, uPan: { value: null }, uFlick: { value: 1 }, uFog: { value: 30 }, uAmb: { value: 0.2 }, uFlash: { value: 0 }, uFPos: { value: new THREE.Vector3() }, uFDir: { value: new THREE.Vector3(0, 0, -1) }, uDirect: { value: 0 }, uTime: { value: 0 }, ...(K.LOOK.on ? { uNear: { value: null }, uBand: { value: null }, uLab: { value: null } } : {}) };
 export const TONE = `vec3 tone(vec3 c){ c *= 1.18; c = (c*(2.51*c+0.03))/(c*(2.43*c+0.59)+0.14); return clamp(c,0.,1.); }`;
-export function material(map, { shine = 0, double = false, transparent = false } = {}) {
+export function material(map, { shine = 0, double = false, transparent = false, kind = 'label' } = {}) {
+  const on = K.LOOK.on, lit = K.has(5), air = K.has(6);
   return new THREE.ShaderMaterial({
     side: double ? THREE.DoubleSide : THREE.FrontSide, transparent, depthWrite: !transparent,
     uniforms: { map: { value: map }, uShine: { value: shine }, uBoost: { value: 0 }, ...U },
@@ -40,16 +42,16 @@ export function material(map, { shine = 0, double = false, transparent = false }
 void main(){ vUv = uv; vC = color; vG = glow; vec4 w = modelMatrix * vec4(position,1.); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `uniform sampler2D map, uLM, uPan; uniform float uFlick, uFog, uAmb, uFlash, uDirect, uShine, uTime, uBoost; uniform vec3 uFPos, uFDir;
 varying vec2 vUv; varying vec3 vC, vW, vN; varying float vG;
-${TONE}
-void main(){
+${TONE}${on ? '\n' + K.head(kind) : ''}
+void main(){${on ? '\n  float gk = floor((vG + .5) / 100.), vg = vG - gk * 100.;' : ''}
   vec4 t = texture2D(map, vUv); ${transparent ? '' : 'if (t.a < .5) discard;'} vec3 alb = t.rgb * vC; alb = mix(vec3(dot(alb, vec3(.3, .59, .11))), alb, .8) * .9; vec3 n = normalize(vN), v = vW - cameraPosition; float d = length(v);
   vec2 lm = texture2D(uLM, (vW.xz + n.xz * .3) / vec2(${W.toFixed(1)}, ${D.toFixed(1)})).rg * ${LM.scale.toFixed(1)}; float L = lm.r + lm.g * uFlick;
-  float hgt = mix(.5, 1.12, smoothstep(0., 2.1, vW.y)), face = n.y > .5 ? 1.1 : (n.y < -.5 ? .22 : .92);
-  vec3 col = alb * (uAmb * vec3(1.,.97,.92) + L * hgt * face * vec3(1., .975, .93));
+  ${K.surface(kind)}float hgt = mix(.5, 1.12, smoothstep(0., 2.1, vW.y)), face = n.y > .5 ? 1.1 : (n.y < -.5 ? .22 : .92);
+  ${lit ? K.light(kind) : `vec3 col = alb * (uAmb * vec3(1.,.97,.92) + L * hgt * face * vec3(1., .975, .93));${on ? ' vec3 lamp = vec3(1., .975, .93);' : ''}`}
   if (uFlash > .001) { vec3 f = vW - uFPos; float fd = length(f); f /= fd; float c = smoothstep(.86, .975, dot(f, uFDir)); col += alb * uFlash * c * max(.15, -dot(f, n)) * 1.9 / (1. + fd * fd * .09) * vec3(1.,.97,.88); }
-  float g = vG > 9.5 ? (vG - 10.) * uFlick : vG; col += alb * (g + uBoost);
-  if (uShine > 0.) { vec3 r = reflect(v / d, n); vec2 wob = (t.rg - .5) * .5; vec2 p = vW.xz + (r.xz / max(r.y, .05)) * ${H.toFixed(1)} + wob; vec2 q = texture2D(uPan, p / vec2(${W.toFixed(1)}, ${D.toFixed(1)})).rg; float fr = .05 + .55 * pow(1. - max(dot(-v / d, n), 0.), 3.); col += (q.r + q.g * uFlick) * fr * uShine * (.35 + t.g) * vec3(1.,.98,.95); }
-  col *= exp(-pow(d / uFog, 1.95));
+  ${on ? 'float g = vg > 9.5 ? (vg - 10.) * uFlick : vg;' : 'float g = vG > 9.5 ? (vG - 10.) * uFlick : vG;'} col += alb * (g + uBoost);${on ? '\n  ' + K.shine(kind) : ''}
+  if (uShine > 0.${on && kind === 'tile' && K.has(4) ? ' && false' : ''}) { vec3 r = reflect(v / d, n); vec2 wob = (t.rg - .5) * .5; vec2 p = vW.xz + (r.xz / max(r.y, .05)) * ${H.toFixed(1)} + wob; vec2 q = texture2D(uPan, p / vec2(${W.toFixed(1)}, ${D.toFixed(1)})).rg; float fr = .05 + .55 * pow(1. - max(dot(-v / d, n), 0.), 3.); col += (q.r + q.g * uFlick) * fr * uShine * (.35 + t.g) * vec3(1.,.98,.95); }
+  ${air ? K.air() : 'col *= exp(-pow(d / uFog, 1.95));'}
   if (uDirect > .5) { float gr = fract(sin(dot(gl_FragCoord.xy + floor(uTime * 12.) * 7.13, vec2(12.9898, 78.233))) * 43758.5453) - .5; col = tone(col) ; col = max(vec3(0.), col + gr * .012); }
   gl_FragColor = vec4(col, t.a * ${transparent ? '1.' : '1.'});
   #include <colorspace_fragment>
@@ -73,12 +75,13 @@ class Buf {
   }
   /** a template mesh, turned by ry, scaled, moved; its uv (0..1) goes into atlas cell; tint per vertex from the template times col */
   add(t, x, y, z, ry, s, cell, col, glow) {
-    const k = this.count, c = Math.cos(ry), q = Math.sin(ry), n = t.p.length / 3;
-    for (let i = 0; i < n; i++) { const a = t.p[i * 3] * s[0], b = t.p[i * 3 + 1] * s[1], e = t.p[i * 3 + 2] * s[2]; this.p.push(x + a * c + e * q, y + b, z - a * q + e * c); const nx = t.n[i * 3], nz = t.n[i * 3 + 2]; this.n.push(nx * c + nz * q, t.n[i * 3 + 1], -nx * q + nz * c); this.u.push(cell[0] + t.u[i * 2] * cell[2], cell[1] + t.u[i * 2 + 1] * cell[2]); const m = t.c[i]; this.c.push(col[0] * m, col[1] * m, col[2] * m); this.g.push(glow); }
+    const k = this.count, c = Math.cos(ry), q = Math.sin(ry), n = t.p.length / 3, gloss = K.has(4) ? (glossOf.get(t) || 0) * 100 : 0;
+    for (let i = 0; i < n; i++) { const a = t.p[i * 3] * s[0], b = t.p[i * 3 + 1] * s[1], e = t.p[i * 3 + 2] * s[2]; this.p.push(x + a * c + e * q, y + b, z - a * q + e * c); const nx = t.n[i * 3], nz = t.n[i * 3 + 2]; this.n.push(nx * c + nz * q, t.n[i * 3 + 1], -nx * q + nz * c); this.u.push(cell[0] + t.u[i * 2] * cell[2], cell[1] + t.u[i * 2 + 1] * cell[2]); const m = t.c[i]; this.c.push(col[0] * m, col[1] * m, col[2] * m); this.g.push(glow + gloss); }
     for (const i of t.i) this.i.push(k + i);
   }
   geometry() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); const n = new Int8Array(this.n.length); for (let i = 0; i < n.length; i++) n[i] = Math.round(this.n[i] * 127); g.setAttribute('normal', new THREE.BufferAttribute(n, 3, true)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('glow', new THREE.Float32BufferAttribute(this.g, 1)); g.setIndex(this.count > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1)); g.computeBoundingSphere(); g.computeBoundingBox(); return g; }
 }
+const glossOf = new Map();   // look.js step 4: how shiny each template is
 export { Buf };
 
 // ---- product shapes, each in a 1 x 1 x 1 box standing on y = 0, front at +z. uv: front 0.01..0.75, spine 0.79..0.99 ----
@@ -103,7 +106,7 @@ const T = {
   tray: tbox(tpl(), -0.5, 0, -0.5, 0.5, 1, 0.5, [FR[0], 0.5, FR[1], 0.62], undefined, [FR[0], 0.01, FR[1], 0.99]),
   bag: bag(), sphere: sphere(),
 };
-export const SHAPES = T;
+export const SHAPES = T; for (const k in T) glossOf.set(T[k], K.GLOSS[k] || 0);
 const HEADER = { blue: ['#173f8c', '#0e2656'], maroon: ['#7a1531', '#4a0b1d'], orange: ['#d25512', '#8a3506'], yellow: ['#e3b20a', '#94700a'], green: ['#2f7a2c', '#174516'] };
 const FRUIT = { fruit: [['#c21f22', 0.085], ['#6fae2a', 0.085], ['#ee8313', 0.09], ['#f0cf2a', 0.078], ['#7a1230', 0.08], ['#e9b13a', 0.1]], veg: [['#d42c1c', 0.085], ['#5b9a35', 0.16], ['#b08048', 0.095], ['#d8b06a', 0.095], ['#2c7a2a', 0.1], ['#e8b81c', 0.09]] };
 
@@ -112,8 +115,8 @@ export class Store {
   /** builds in steps so the page can breathe; await between them */
   async build(yieldNow) {
     const lm = lightMap(); this.light = lm.at; U.uLM.value = lm.tex; U.uPan.value = panelMap(); this.progress(0.15); await yieldNow();
-    this.labels = A.labelAtlas(); this.progress(0.4); await yieldNow(); this.signs = A.signAtlas(); this.progress(0.5); await yieldNow();
-    this.mat = { label: material(this.labels), sign: material(this.signs), peg: material(A.pegboard()), conc: material(A.concrete()), ceil: material(A.ceiling()), tile: material(A.floorTile(), { shine: 0.55 }), carpet: material(A.carpet(), { shine: 0.05 }) }; this.progress(0.6); await yieldNow();
+    this.labels = A.labelAtlas(); this.progress(0.4); await yieldNow(); this.signs = A.signAtlas(); if (K.LOOK.on) { U.uNear.value = K.nearMap(); U.uBand.value = K.bandMap(HEADER); U.uLab.value = this.labels; } this.progress(0.5); await yieldNow();
+    this.mat = { label: material(this.labels), sign: material(this.signs, { kind: 'sign' }), peg: material(A.pegboard(), { kind: 'peg' }), conc: material(A.concrete(), { kind: 'conc' }), ceil: material(A.ceiling(!K.has(2)), { kind: 'ceil' }), tile: material(A.floorTile(), { shine: 0.55, kind: 'tile' }), carpet: material(A.carpet(), { shine: 0.05, kind: 'carpet' }) }; this.progress(0.6); await yieldNow();
     this.room(); await yieldNow(); let k = 0; for (const f of FIXTURES) { this.fixture(f); this.progress(0.6 + 0.35 * ++k / FIXTURES.length); await yieldNow(); }
     this.registers(); this.props(); this.progress(1);
   }
@@ -142,6 +145,7 @@ export class Store {
     for (const [n, z] of [['DAIRY', 2.3], ['BREAD', 6.2], ['JUICE', 10.0], ['SNACKS', 13.8], ['PRODUCE', 17.6], ['PRODUCE', 21.4]]) hang('sec:' + n, L1 - 0.4, z, 'x');
     for (const [n, z] of [['RICE & BEANS', 2.3], ['MEAT', 17.6], ['HOUSEHOLD', 21.4]]) hang('sec:' + n, 17.6, z, 'x');
     hang('sec:CHECKOUT', 16.0, 13.2, 'z', 1.5, 0.38); hang('nohope', 9.3, 10.0, 'x', 0.9, 0.42, 2.35); hang('sec:EXIT', 16, 24.6, 'z', 1.0, 0.3, 2.5); hang('sec:BEVERAGES', 8.6, 25.4, 'z'); hang('sec:FROZEN FOODS', 23.1, 25.4, 'z');
+    K.fittings(sg, R(white), C); if (K.LOOK.on) this.scene.add(K.airThings(U));
     this.mesh(tile, this.mat.tile); this.mesh(carp, this.mat.carpet); this.mesh(ceil, this.mat.ceil); this.mesh(conc, this.mat.conc); this.roomSigns = this.mesh(sg, this.mat.sign);
   }
   /** one shelving run. Local frame: s along the shelf, d out from the back panel into the aisle; to(s, y, d) places it */

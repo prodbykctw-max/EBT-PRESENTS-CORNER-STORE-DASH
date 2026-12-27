@@ -200,3 +200,11 @@ test('what you did to him holds him, then he has to find you again; and nobody i
 test('secrets are kept, once each', () => {
   const m = {}, box = { getItem: (k) => m[k] ?? null, setItem: (k, v) => { m[k] = v; } }, s = new F.Secrets(box); assert.equal(s.unlock('beams')[1], 'HIGH BEAMS'); assert.equal(s.unlock('beams'), null); assert.equal(s.unlock('nope'), null); assert.equal(new F.Secrets(box).count, `1 OF ${F.SECRETS.length}`); assert.equal(new Set(F.SECRETS.map((q) => q[0])).size, 12); assert.equal(new F.Secrets({ getItem: () => '{bad' }).have.size, 0); const src = readFileSync(new URL('../public/dash3d/main.js', import.meta.url), 'utf8'); for (const [id] of F.SECRETS) assert.ok(src.includes(`unlock('${id}')`), id + ' can never be earned');
 });
+
+test('the eight-step look: off unless asked for, slow drip, nothing in the way', () => {
+  const src = readFileSync(new URL('../public/dash3d/look.js', import.meta.url), 'utf8'), post = readFileSync(new URL('../public/dash3d/post.js', import.meta.url), 'utf8');
+  assert.ok(src.includes("on: Q.get('look') === 'real'"), 'the first look stays the default until the owner picks');
+  assert.ok(+src.match(/every: ([\d.]+)/)[1] >= 2, 'one drip every two seconds or slower (No flashing)');
+  assert.ok(!/Math\.random/.test(src + post)); assert.ok(+src.match(/haze: ([\d.]+)/)[1] < 0.01, 'more haze than this washes the colours out');
+  const gl = Object.fromEntries([...src.match(/GLOSS = \{([^}]*)\}/)[1].matchAll(/(\w+): (\d+)/g)].map((m) => [m[1], +m[2]])); for (const k of ['jug', 'carton', 'box', 'flat']) assert.ok(gl[k] < 3, k + ' has flat cardboard sides: a sheen there looks like chalk'); assert.ok(gl.bottle > 6 && gl.can > 6);
+});
