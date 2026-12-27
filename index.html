@@ -173,9 +173,10 @@
      game's own 3D characters (tools-story/), each slides in with a slow push-in, bubbles and sound words in the title's graffiti lettering.
      Plays once after the title assembles while both games load behind it; a tap or SKIP goes to the title. Panels cross-fade over 0.5 s
      every ~3 s: nothing flashes. Reduced motion: no push-in, no pops, just the fades. */
-  #ovStory{ position:fixed; inset:0; z-index:40; background:#000; overflow:hidden; opacity:1; transition:opacity .6s ease; }
-  #ovStory[hidden]{ display:none; }
-  #ovStory.out{ opacity:0; pointer-events:none; }
+  #ovStory, #ovOutro{ position:fixed; inset:0; z-index:40; background:#000; overflow:hidden; opacity:1; transition:opacity .6s ease; }
+  #ovStory[hidden], #ovOutro[hidden]{ display:none; }
+  #ovStory.out, #ovOutro.out{ opacity:0; pointer-events:none; }
+  #ovOutro{ z-index:45; }   /* the ending (store run won): same panels and lettering, over the frozen store, before YOU WIN */
   .st-frame{ container-type:inline-size; position:absolute; left:50%; top:50%; width:max(100vw, 100vh * 9 / 16); aspect-ratio:9/16; transform:translate(-50%,-50%); }
   @media (min-aspect-ratio:9/16){ .st-frame{ width:auto; height:100vh; } }
   .st-panel{ position:absolute; inset:0; opacity:0; transition:opacity .5s ease; overflow:hidden; }
@@ -197,7 +198,7 @@
     text-shadow:4px 4px 0 #1E2340, 7px 8px 0 #C2255C, -2px -2px 0 #1E2340, 2px -2px 0 #1E2340, -2px 2px 0 #1E2340; }
   .st-panel .st-sfx{ transform:scale(1.9); }
   .st-sfx.run{ color:#fff; rotate:-12deg; }
-  #ovStory .cn-bar{ animation:none; }
+  #ovStory .cn-bar, #ovOutro .cn-bar{ animation:none; }
   .st-skip{ position:absolute; right:max(14px, env(safe-area-inset-right)); bottom:calc(max(26px,4.5vh) + max(10px, env(safe-area-inset-bottom))); z-index:3;
     min-width:64px; min-height:44px; padding:8px 14px 6px; font-family:'Sedgwick Ave Display',Impact,sans-serif; font-size:20px; color:#1a1a1a; background:#efe6d2;
     border:0; border-radius:4px 7px 5px 8px; rotate:2deg; box-shadow:0 3px 0 rgba(0,0,0,.5); cursor:pointer; }
@@ -354,6 +355,17 @@
     </div>
     <i class="cn-bar top" aria-hidden="true"></i><i class="cn-bar bot" aria-hidden="true"></i>
     <button type="button" class="st-skip" aria-label="Skip the story">SKIP</button>
+  </div>
+  <div id="ovOutro" aria-label="Ending" hidden>
+    <div class="st-frame">
+      <div class="st-panel"><img alt="" data-src="e1.webp"><b class="st-cap" style="left:9%;top:6%">MADE IT.<br>EVERYTHING ON THE LIST.</b></div>
+      <div class="st-panel"><img alt="" data-src="e2.webp"><b class="st-say" style="left:44%;top:14%;--d:.4s">That's all for you?</b><b class="st-say tl" style="left:8%;top:30%;--d:1.3s">SWIPE IT QUICK.</b></div>
+      <div class="st-panel"><img alt="" data-src="e3.webp"><b class="st-sfx" style="left:16%;top:24%;--d:.5s">PLINK.</b><b class="st-cap" style="left:9%;top:78%;--d:1s">The roof been leaking<br>since summer.</b></div>
+      <div class="st-panel"><img alt="" data-src="e4.webp"><b class="st-sfx" style="left:10%;top:62%;--d:.15s">WHOA!</b></div>
+      <div class="st-panel"><img alt="" data-src="e5.webp"><b class="st-cap" style="left:9%;top:6%;--d:.3s">Bag in hand.<br>Bully on the floor.</b></div>
+    </div>
+    <i class="cn-bar top" aria-hidden="true"></i><i class="cn-bar bot" aria-hidden="true"></i>
+    <button type="button" class="st-skip" aria-label="Skip the ending">SKIP</button>
   </div>
   <div class="ov" id="ovTitle">
     <div class="card">
@@ -2213,7 +2225,38 @@ function fillExp(){
   var run=0; END.rows.forEach(function(r){ r.el.style.opacity="1"; r.el.style.transform=""; r.vEl.textContent="+"+commas(r.v); r.fill.style.width=(r.frac*100)+"%"; run+=r.v; });
   END.totRow.style.opacity="1"; setTot(S.score);
 }
-function winSeq(){
+/* ---------- the ending cutscene ----------
+   Dec 27 2026, owner: instead of only him hopping behind the cart, the win "should zoom out into him ... checking out with his stuff and running out
+   the store"; a cashier checks him out, the ceiling leaks into a mop bucket and the bully slips on the wet floor, and he gets away. Five panels
+   (public/story/e1..e5.webp, tools-story/build_ending.py + finish.py e) over the frozen store, then YOU WIN and the score as before. A tap or SKIP
+   goes straight on; panels that don't load in 2.5 s are skipped; reduced motion (no GSAP motion) skips it; ?nostory turns it off too. */
+var OUTRO={on:false,t:null,ms:[3000,3400,2800,2600,3200],done:null};
+function outroPlay(done){
+  var o=el("ovOutro");
+  if(!o || !MOTION || /[?&]nostory\b/.test(location.search)){ done(); return; }
+  var panels=o.querySelectorAll(".st-panel"), imgs=o.querySelectorAll("img"), base=storyBase(), left=imgs.length, started=false, i=-1;
+  OUTRO.done=done;
+  var go=function(ok){ if(started) return; started=true; if(!ok){ outroEnd(); return; }
+    OUTRO.on=true; o.classList.add("out"); o.hidden=false;
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){ if(OUTRO.on) o.classList.remove("out"); }); }); next(); };
+  Array.prototype.forEach.call(imgs,function(im){ im.onload=function(){ if(--left===0) go(true); }; im.onerror=function(){ go(false); }; im.src=base+im.getAttribute("data-src"); });
+  setTimeout(function(){ if(left>0) go(false); },2500);
+  function next(){ if(!OUTRO.on) return; var k=++i; if(k>=panels.length){ outroEnd(); return; }
+    panels[k].classList.add("on"); if(k>0) setTimeout(function(){ panels[k-1].classList.remove("on"); },520); OUTRO.t=setTimeout(next,OUTRO.ms[k]); }
+  if(!o._wired){ o._wired=true;
+    o.addEventListener("pointerdown",function(e){ if(OUTRO.on){ e.preventDefault(); e.stopPropagation(); outroEnd(); } });
+    o.querySelector(".st-skip").addEventListener("click",function(e){ e.stopPropagation(); outroEnd(); });
+    document.addEventListener("keydown",function(e){ if(OUTRO.on && (e.key==="Escape"||e.key==="Enter"||e.key===" ")){ e.preventDefault(); outroEnd(); } }); }
+}
+function outroEnd(){
+  var o=el("ovOutro"), d=OUTRO.done; OUTRO.done=null; OUTRO.on=false; clearTimeout(OUTRO.t);
+  if(o && !o.hidden){ o.classList.add("out"); setTimeout(function(){ o.hidden=true; Array.prototype.forEach.call(o.querySelectorAll(".st-panel"),function(p){ p.classList.remove("on"); });
+    Array.prototype.forEach.call(o.querySelectorAll("img"),function(im){ im.removeAttribute("src"); }); },650); }
+  if(d) setTimeout(d, o && !o.hidden ? 300 : 0);   // YOU WIN fades in as the last panel fades out
+}
+function winSeq(){ outroPlay(winSeqMain); }
+function winSeqMain(){
+  if(!S.ending && S.mode!=="end") return;   // (the player left during the cutscene)
   endingKill(true);
   S.ending=true;
   var o=el("ovWin"); buildExp(); startBounce(150);
