@@ -1036,7 +1036,9 @@ function storyPlay(){
   var o=el("ovStory"); if(!o || STORY.on || /[?&]nostory\b/.test(location.search) || S.mode!=="title") return;
   var panels=o.querySelectorAll(".st-panel"), imgs=o.querySelectorAll(".st-panel img"), base=storyBase(), left=imgs.length, bad=false, started=false;
   var go=function(){ if(started) return; started=true; if(bad || S.mode!=="title" || !el("ovTitle").classList.contains("on")) return;
-    STORY.on=true; o.hidden=false; o.classList.remove("out"); TitleScene.cover(true); next(); };
+    STORY.on=true; o.classList.add("out"); o.hidden=false;                                     // fades in over the title (0.6 s), never a hard cut
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){ if(STORY.on) o.classList.remove("out"); }); });
+    setTimeout(function(){ if(STORY.on) TitleScene.cover(true); },650); next(); };
   Array.prototype.forEach.call(imgs,function(im,k){
     im.onload=function(){ if(--left===0) go(); };
     im.onerror=function(){ bad=true; go(); };
@@ -1049,13 +1051,13 @@ function storyPlay(){
     STORY.t=setTimeout(next,STORY.ms[k]);
   }
   if(!o._wired){ o._wired=true;
-    o.addEventListener("pointerdown",function(e){ if(STORY.on){ e.preventDefault(); storyEnd(); } });
+    o.addEventListener("pointerdown",function(e){ if(STORY.on){ e.preventDefault(); storyEnd(); } });   // (.out has pointer-events:none: during the first 0.6 s fade-in a tap goes to the title underneath, which is ready)
     o.querySelector(".st-skip").addEventListener("click",function(){ storyEnd(); });
     document.addEventListener("keydown",function(e){ if(STORY.on && (e.key==="Escape"||e.key==="Enter"||e.key===" ")){ e.preventDefault(); storyEnd(); } }); }
 }
-function storyEnd(){
+function storyEnd(quiet){
   var o=el("ovStory"); if(!STORY.on) return; STORY.on=false; clearTimeout(STORY.t);
-  TITLE.skipped=true; setTimeout(function(){ TITLE.skipped=false; },700);   // the tap that skipped the story must not also start the game
+  if(!quiet){ TITLE.skipped=true; setTimeout(function(){ TITLE.skipped=false; },700); }   // the tap that skipped the story must not also start the game
   TitleScene.cover(false); o.classList.add("out"); setTimeout(function(){ o.hidden=true; Array.prototype.forEach.call(o.querySelectorAll(".st-panel"),function(p){ p.classList.remove("on"); });
     Array.prototype.forEach.call(o.querySelectorAll("img"),function(im){ im.removeAttribute("src"); }); },650);   // the panels' memory goes back
 }
@@ -2448,7 +2450,7 @@ function init(){
   setTimeout(fit,300); setTimeout(fit,1000);
   // TAP TO START -> the drive's how-to-play -> START DRIVE -> the drive -> at the store, the store's how-to-play
   // -> START RUN -> the run. With no drive (opened from disk, ?nodrive) it goes straight to the store's.
-  el("btnTitle").addEventListener("click",function(){ if(TITLE.skipped){ TITLE.skipped=false; return; } if(!TITLE.done) return; titleIdleOff(); hide("ovTitle"); if(driveAvailable()){ storeView(false); show("ovDriveHow",0,el("btnTitle")); prepOnHow(); } else showStoreHow(null,el("btnTitle")); });
+  el("btnTitle").addEventListener("click",function(){ if(TITLE.skipped){ TITLE.skipped=false; return; } if(!TITLE.done) return; storyEnd(true); titleIdleOff(); hide("ovTitle"); if(driveAvailable()){ storeView(false); show("ovDriveHow",0,el("btnTitle")); prepOnHow(); } else showStoreHow(null,el("btnTitle")); });
   el("btnDrive").addEventListener("click",function(){ sfx.start(); startWithDrive(); });
   el("btnStart").addEventListener("click",function(){ if(store3dPending()) return; sfx.start(); startStoreRun(); });   // (the button waits for the 3D store, store3dGate)
   springButtons();
