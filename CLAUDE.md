@@ -19,6 +19,11 @@
    plainly what was verified and what wasn't.
 6. **Explain changes in plain language, with detail:** what changed, where, why, what it looks/feels like
    now, and how to see it.
+7. **Anti-AI, every time, automatically** (Dec 27 2026, owner: it "is supposed to be active automatically"). Nothing on screen,
+   in a share tag, in the FAQ or in the llms files may read as AI-made. `npm run test:look` (`scripts/anti-ai-check.mjs`) runs in
+   CI on every push and fails on long dashes, stock arrow glyphs, stock phrases, glass panels and the default AI fonts; run it
+   before showing the owner anything. It reads text only: for pictures and 3D, the anti-ai-look skill's steps (real materials,
+   published measurements, zoom in on hands, faces and lettering) still apply before anything is shown.
 
 
 ## Accessibility: no flashing

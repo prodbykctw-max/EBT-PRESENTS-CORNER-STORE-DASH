@@ -241,14 +241,14 @@ if (puppeteer) {
   check('accepted: the end screen shows the rank', /^YOU RANKED #1/.test(ok), ok);
 
   const rej = await submit({ status: 400, body: { error: 'score out of range' } });
-  check('rejected (400): says the score was not accepted, not OFFLINE', rej === 'SCORE NOT ACCEPTED — NOT SAVED', rej);
+  check('rejected (400): says the score was not accepted, not OFFLINE', rej === 'SCORE NOT ACCEPTED. NOT SAVED', rej);
   const many = await submit({ status: 429, body: { error: 'too many requests' } });
   const rowShown = await page.$eval('#submitRow', (e) => e.style.display !== 'none');
-  check('rate limited (429): says to try again, and the submit button is back', many === 'TOO MANY TRIES — TRY AGAIN IN A MINUTE' && rowShown, `${many} / submit row shown: ${rowShown}`);
+  check('rate limited (429): says to try again, and the submit button is back', many === 'TOO MANY TRIES. TRY AGAIN IN A MINUTE' && rowShown, `${many} / submit row shown: ${rowShown}`);
   const down = await submit({ status: 500, body: { error: 'server error' } });
-  check('server error (500): still OFFLINE', down === 'OFFLINE — SAVED ON THIS DEVICE ONLY', down);
+  check('server error (500): still OFFLINE', down === 'OFFLINE. SAVED ON THIS DEVICE ONLY', down);
   const gone = await submit(null);
-  check('no connection: OFFLINE', gone === 'OFFLINE — SAVED ON THIS DEVICE ONLY', gone);
+  check('no connection: OFFLINE', gone === 'OFFLINE. SAVED ON THIS DEVICE ONLY', gone);
 
   await browser.close();
   server.close();

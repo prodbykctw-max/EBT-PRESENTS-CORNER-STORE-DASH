@@ -892,7 +892,7 @@ function collect(it){
   // (after the race he's outside until his time comes, so a pickup doesn't summon him; without the race, your first
   // pickup is what sets him off, as before)
   if(!S.active && !S.bullyOutside){ S.active=true; S.aggroT=AGGRO_RAMP; bubble(bully.x,bully.y-92,"HEY! MY SNACKS!",1.4); sfx.alert(); haptic(HAP.alert); }
-  if(S.nGot===ITEMS.length){ bubble(player.x,player.y-96,"CHECKOUT! →",1.6); sfx.register(); haptic(HAP.listDone); }
+  if(S.nGot===ITEMS.length){ bubble(player.x,player.y-96,"CHECKOUT!",1.6); sfx.register(); haptic(HAP.listDone); }
 }
 function caught(){
   if(S.mode!=="play") return;
@@ -955,7 +955,7 @@ function endScreen(won){
     line([nb("ITEMS "+commas(S.itemPts)+((S.comboMax||1)>1? " (COMBO x"+S.comboMax+")" : "")), nb("CHECKOUT "+CHECKOUT_PTS), nb("SPEED BONUS +"+commas(S.timeBonus||0))].join(" · "));
     if(S.beatOut) line("BEAT HIM OUT +"+commas(BEAT_OUT),true);
     if(S.noCatch) line("NEVER CAUGHT +"+commas(NO_CATCH),true);
-  } else el("endSub").textContent = canCont? "1 CONTINUE LEFT — ITEMS KEPT" : "ITEMS: "+S.nGot+" / "+ITEMS.length;
+  } else el("endSub").textContent = canCont? "1 CONTINUE LEFT. ITEMS KEPT" : "ITEMS: "+S.nGot+" / "+ITEMS.length;
   el("finalScore").textContent=String(S.score).padStart(6,"0");
   el("ovEnd").classList.toggle("won",!!won);
   el("btnCredits").style.display=won?"":"none";
@@ -2160,13 +2160,13 @@ function submitScore(){
   el("lbNote").textContent="SAVING\u2026";
   function offline(){
     localLB.push(entry); localLB.sort(function(a,b){return b.score-a.score;});
-    renderBoard(localLB,entry,"OFFLINE \u2014 SAVED ON THIS DEVICE ONLY");
+    renderBoard(localLB,entry,"OFFLINE. SAVED ON THIS DEVICE ONLY");
   }
   // the server answered "no" (a 4xx: the score failed its checks, or too many tries): that is not being offline
   function rejected(status,j){
     try{ console.warn("score not accepted",status,j&&j.error); }catch(e){}
-    if(status===429){ el("submitRow").style.display=""; el("lbNote").textContent="TOO MANY TRIES \u2014 TRY AGAIN IN A MINUTE"; }
-    else renderBoard(localLB,null,"SCORE NOT ACCEPTED \u2014 NOT SAVED");
+    if(status===429){ el("submitRow").style.display=""; el("lbNote").textContent="TOO MANY TRIES. TRY AGAIN IN A MINUTE"; }
+    else renderBoard(localLB,null,"SCORE NOT ACCEPTED. NOT SAVED");
   }
   fetch(API_BASE+"/api/scores",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
     .then(function(r){ return r.json().catch(function(){return null;}).then(function(j){
@@ -2179,7 +2179,7 @@ function submitScore(){
       return fetch(API_BASE+"/api/scores?limit=10").then(function(r){return r.json();}).then(function(top){
         var rows=(top.scores||[]).map(function(x){return {initials:String(x.name),score:Number(x.score)};});
         var inTop=rows.some(function(x){return x.initials===entry.initials&&x.score===entry.score;});
-        renderBoard(rows,entry,"YOU RANKED #"+res.rank+(inTop?"":" \u2014 TOP 10 SHOWN"));
+        renderBoard(rows,entry,"YOU RANKED #"+res.rank+(inTop?"":". TOP 10 SHOWN"));
       });
     })
     .catch(offline);
