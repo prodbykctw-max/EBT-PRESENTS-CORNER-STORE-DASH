@@ -15,6 +15,9 @@ import { buildCorral, COL, F_CLOSED, F_MOUTH, F_HERO } from './corral.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 // palettes (sRGB); skin weighted to the neighbourhood
+// How far a startled person's arms go up, 0..1 (1 = both hands over the head, the old flinch). Dec 27 2026, owner: "why does everybody
+// have their hands up... everybody put their hands down". 0: a startled person still steps back, leans away and faces the road, arms down.
+export const STARTLE_ARMS = 0;
 export const SKIN = [0x3a2219, 0x4a2c1e, 0x5c3824, 0x6e4430, 0x7d4f35, 0x8e5d3f, 0xa66f4b, 0xc48a65, 0xe0b08c];
 export const TOPS = [0xd94f3d, 0x3b6fb6, 0xf0c33c, 0x2b2b30, 0xeeeeea, 0x3d9a5b, 0x8e44ad, 0xff8c1a, 0x1abc9c, 0x7f8c8d,
   0xc0392b, 0x16325c, 0xf4d8b0, 0x6b4f3a, 0xe84393, 0x0f0f12, 0x9aa5b1];
@@ -632,7 +635,7 @@ export class Crowd {
       m4.compose(pos.set(m.x, m.z + (m.hop >= 0 ? 0.12 * Math.sin(Math.PI * m.hop) : 0), -m.y), q.setFromAxisAngle(up, m.yaw + Math.PI / 2), sc.set(m.w, m.h, m.w));
       M.setMatrixAt(i, m4);
       A.iAnim.setXYZW(i, m.phase, Math.min(1.15, Math.max(0.05, m.sp / 1.3)), m.acc, m.lean);
-      A.iPose.setXY(i, m.phone && m.startle < 0.3 && !(m.fl > 0.3) && !(m.lkT > 0) ? 1 : 0, Math.min(1, Math.max(m.startle, m.fl) * 1.4));
+      A.iPose.setXY(i, m.phone && m.startle < 0.3 && !(m.fl > 0.3) && !(m.lkT > 0) ? 1 : 0, Math.min(1, Math.max(m.startle, m.fl) * 1.4) * STARTLE_ARMS);
       A.iPal.setXYZW(i, ...m.pal);
     }
     if (hi) {   // close the gap: the ones outside the shadow box (filled from the back) move up behind the rest

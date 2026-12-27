@@ -109,7 +109,7 @@ def hull_mat():
     nt.links.new(mx.outputs[0], out.inputs['Surface']); return m
 
 def person(kind, loc, yaw_deg):
-    objs = import_glb(os.path.join(DRIVE, 'character.glb'))
+    objs = import_glb(os.environ.get('CHAR_GLB') or os.path.join(DRIVE, 'character.glb'))
     arm = [o for o in objs if o.type == 'ARMATURE'][0]; mesh = [o for o in objs if o.type == 'MESH' and len(o.data.materials)][0]
     for o in objs:
         if o.type == 'MESH' and o is not mesh: bpy.data.objects.remove(o)      # a stray icosphere rides along in the file

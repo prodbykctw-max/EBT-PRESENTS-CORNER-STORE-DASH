@@ -17,7 +17,7 @@
 // Both are painted by the same fragment code below (skin, hair, top, bottoms, shoes, face), from fields the geometry carries.
 import * as THREE from './vendor/three.module.min.js';
 import { uploadUsed, shadowSplit } from './runner.js';
-import { SKIN, TOPS, BOTTOMS, ACCENT } from './crowd.js';
+import { SKIN, TOPS, BOTTOMS, ACCENT, STARTLE_ARMS } from './crowd.js';
 import { LEVEL } from './levels.js';
 
 /** three.js draws Math.random for the id of every geometry, material, texture and object it makes. The crowd's layout, the traffic and the planner share
@@ -369,7 +369,7 @@ export class AltPeople {
       m4.compose(pos.set(m.x, m.z + (m.hop >= 0 ? 0.12 * Math.sin(Math.PI * m.hop) : 0), -m.y), q.setFromAxisAngle(up, m.yaw + Math.PI / 2), sc.set(m.w, m.h * t.hf, m.w));
       lod.mesh.setMatrixAt(i, m4);
       A.iAnim.setXYZW(i, m.phase, Math.min(1.15, Math.max(0.05, m.sp / 1.3)), S[o + 12], m.lean);
-      A.iPose.setXYZW(i, m.phone && m.startle < 0.3 && !(m.fl > 0.3) && !(m.lkT > 0) ? 1 : 0, Math.min(1, Math.max(m.startle, m.fl) * 1.4), S[o + 13], S[o + 15]);
+      A.iPose.setXYZW(i, m.phone && m.startle < 0.3 && !(m.fl > 0.3) && !(m.lkT > 0) ? 1 : 0, Math.min(1, Math.max(m.startle, m.fl) * 1.4) * STARTLE_ARMS, S[o + 13], S[o + 15]);
       A.iPal.setXYZW(i, S[o], S[o + 1], S[o + 2], S[o + 3]);
       A.iHair.setXYZW(i, S[o + 4], S[o + 5], S[o + 6], S[o + 7]);
       A.iOut.setXYZW(i, S[o + 8], S[o + 9], S[o + 10], S[o + 11]);
