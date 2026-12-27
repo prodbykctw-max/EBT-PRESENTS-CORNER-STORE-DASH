@@ -17,6 +17,8 @@ jobs:
           node-version: '20'
       - name: Install
         run: npm ci --no-audit --no-fund
+      - name: Store resolution steps (no churn on slow phones)
+        run: npm run test:store
       - name: Anti-AI check (visible text, share tags, FAQ, game strings, CSS)
         run: npm run test:look
       - name: Map + gameplay QA

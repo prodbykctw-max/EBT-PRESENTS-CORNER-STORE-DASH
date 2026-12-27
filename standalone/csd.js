@@ -200,6 +200,7 @@ function cineArt(o){   // the how-to-play screens' painted background (shell2.ht
   var src=(typeof TITLE_ART_SRC!=="undefined")? TITLE_ART_SRC[bg.getAttribute("data-art")] : "";
   if(src && src.length>40) bg.style.backgroundImage='url("'+src+'")';
 }
+function cineFree(o){ var bg=o.classList.contains("cine")&&o.querySelector(".cn-bg[data-art]"); if(bg) bg.style.backgroundImage=""; }   // the painting's memory goes back once the screen is gone
 function overlayIn(o,contentDelay,from,turned){
   if(o.classList.contains("cine")) cineArt(o);
   if(!MOTION){ o.classList.add("ready"); return; }
@@ -229,7 +230,7 @@ function overlayOut(o){
   GS.killTweensOf(o); GS.killTweensOf(o.children);
   o._leaving=true; GS.set(o,{pointerEvents:"none"});
   var g=o.hasAttribute("data-solid")?null:glideFrom(o._from);   // back into the button it came out of
-  var v={opacity:0,duration:g?0.2:SCREEN_FADE,ease:g?"power2.in":"power1.inOut",onComplete:function(){ o._leaving=false; o.classList.remove("on"); GS.set(o,{clearProps:"opacity,pointerEvents,transform,transformOrigin"}); }};
+  var v={opacity:0,duration:g?0.2:SCREEN_FADE,ease:g?"power2.in":"power1.inOut",onComplete:function(){ o._leaving=false; o.classList.remove("on"); cineFree(o); GS.set(o,{clearProps:"opacity,pointerEvents,transform,transformOrigin"}); }};
   if(g){ v.scale=0.55; v.transformOrigin=g.org; }
   GS.to(o,v);
 }
@@ -1121,7 +1122,38 @@ function fillExp(){
   var run=0; END.rows.forEach(function(r){ r.el.style.opacity="1"; r.el.style.transform=""; r.vEl.textContent="+"+commas(r.v); r.fill.style.width=(r.frac*100)+"%"; run+=r.v; });
   END.totRow.style.opacity="1"; setTot(S.score);
 }
-function winSeq(){
+/* ---------- the ending cutscene ----------
+   Dec 27 2026, owner: instead of only him hopping behind the cart, the win "should zoom out into him ... checking out with his stuff and running out
+   the store"; a cashier checks him out, the ceiling leaks into a mop bucket and the bully slips on the wet floor, and he gets away. Five panels
+   (public/story/e1..e5.webp, tools-story/build_ending.py + finish.py e) over the frozen store, then YOU WIN and the score as before. A tap or SKIP
+   goes straight on; panels that don't load in 2.5 s are skipped; reduced motion (no GSAP motion) skips it; ?nostory turns it off too. */
+var OUTRO={on:false,t:null,ms:[3000,3400,2800,2600,3200],done:null};
+function outroPlay(done){
+  var o=el("ovOutro");
+  if(!o || !MOTION || /[?&]nostory\b/.test(location.search)){ done(); return; }
+  var panels=o.querySelectorAll(".st-panel"), imgs=o.querySelectorAll("img"), base=storyBase(), left=imgs.length, started=false, i=-1;
+  OUTRO.done=done;
+  var go=function(ok){ if(started) return; started=true; if(!ok){ outroEnd(); return; }
+    OUTRO.on=true; o.classList.add("out"); o.hidden=false;
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){ if(OUTRO.on) o.classList.remove("out"); }); }); next(); };
+  Array.prototype.forEach.call(imgs,function(im){ im.onload=function(){ if(--left===0) go(true); }; im.onerror=function(){ go(false); }; im.src=base+im.getAttribute("data-src"); });
+  setTimeout(function(){ if(left>0) go(false); },2500);
+  function next(){ if(!OUTRO.on) return; var k=++i; if(k>=panels.length){ outroEnd(); return; }
+    panels[k].classList.add("on"); if(k>0) setTimeout(function(){ panels[k-1].classList.remove("on"); },520); OUTRO.t=setTimeout(next,OUTRO.ms[k]); }
+  if(!o._wired){ o._wired=true;
+    o.addEventListener("pointerdown",function(e){ if(OUTRO.on){ e.preventDefault(); e.stopPropagation(); outroEnd(); } });
+    o.querySelector(".st-skip").addEventListener("click",function(e){ e.stopPropagation(); outroEnd(); });
+    document.addEventListener("keydown",function(e){ if(OUTRO.on && (e.key==="Escape"||e.key==="Enter"||e.key===" ")){ e.preventDefault(); outroEnd(); } }); }
+}
+function outroEnd(){
+  var o=el("ovOutro"), d=OUTRO.done; OUTRO.done=null; OUTRO.on=false; clearTimeout(OUTRO.t);
+  if(o && !o.hidden){ o.classList.add("out"); setTimeout(function(){ o.hidden=true; Array.prototype.forEach.call(o.querySelectorAll(".st-panel"),function(p){ p.classList.remove("on"); });
+    Array.prototype.forEach.call(o.querySelectorAll("img"),function(im){ im.removeAttribute("src"); }); },650); }
+  if(d) setTimeout(d, o && !o.hidden ? 300 : 0);   // YOU WIN fades in as the last panel fades out
+}
+function winSeq(){ outroPlay(winSeqMain); }
+function winSeqMain(){
+  if(!S.ending && S.mode!=="end") return;   // (the player left during the cutscene)
   endingKill(true);
   S.ending=true;
   var o=el("ovWin"); buildExp(); startBounce(150);
@@ -1294,7 +1326,7 @@ function driveCover(mount){
 function hideNow(id){
   var o=el(id); if(!o.classList.contains("on")) return;
   if(GS){ GS.killTweensOf(o); GS.killTweensOf(o.children); GS.set(o,{clearProps:"opacity,pointerEvents"}); GS.set(o.children,{clearProps:"transform,opacity"}); }
-  o._leaving=false; o.classList.remove("on");
+  o._leaving=false; o.classList.remove("on"); cineFree(o);
 }
 function startWithDrive(){
   if(!driveAvailable()){ showStoreHow(null); return; }
@@ -2209,7 +2241,7 @@ function hide(id){
   var o=el(id);
   if(!o.classList.contains("on")||o._leaving) return;
   var back=KBD&&o.contains(document.activeElement)?o._from:null;
-  if(MOTION) overlayOut(o); else o.classList.remove("on");
+  if(MOTION) overlayOut(o); else { o.classList.remove("on"); cineFree(o); }
   if(back){ try{ back.focus({preventScroll:true}); }catch(e){} }
 }
 /* Follow camera. The board used to be shrunk to fit the whole store on screen, which made everyone tiny on a
