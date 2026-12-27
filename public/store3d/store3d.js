@@ -540,7 +540,8 @@ export class Store3D {
    * Adaptive resolution (Dec 27 2026, owner: "pretty sluggish"): the same rules as the drive's (drive.js adaptRes). The store is limited by
    * pixels (every shelf and product is shaded per pixel), so a phone whose GPU can't keep 60 frames a second gets, after 1.5 s of slow
    * frames, first no ambient occlusion, then the pixel ratio a notch lower (0.25, never below 1 pixel per CSS pixel), each kept only if
-   * frames got at least 10% faster within 2 s; it goes back up after 6 s of fast frames. A phone that keeps up never changes.
+   * frames got at least 10% faster within 2 s. Nothing changes in the first 5 s of a run, and the pixel ratio only steps down (plus one step
+   * back if a step didn't help, then never again): each change re-makes the render targets. AO comes back after 6 s of fast frames. A phone that keeps up never changes.
    * Off with ?qa or ?fixedres, and when the frames come from a test (more than 250 ms apart: no signal).
    */
   adaptRes(now) {
@@ -549,7 +550,8 @@ export class Store3D {
       return { on: !q.has('qa') && !q.has('fixedres') && max > 1, max, min: Math.min(max, 1), last: 0, ema: 0, slow: 0, fast: 0, trial: null, aoTrial: null, lockDown: 0, lockUp: 0, lockAO: 0, fails: 0, aoFails: 0 };
     })());
     const iv = now - A.last; A.last = now;
-    if (!A.on || iv <= 0 || iv > 250) return;
+    if (iv > 250) A.hold = now + 5000;   // frames start again (a run begins): the first 5 s are warm-up, no signal, and the page is at its busiest
+    if (!A.on || iv <= 0 || iv > 250 || now < A.hold) return;
     A.ema = A.ema ? A.ema + (iv - A.ema) * 0.1 : iv;
     const sec = iv / 1000, pr = r.getPixelRatio(), L = this.look;
     A.slow = A.ema > 1000 / 60 * 1.3 ? A.slow + sec : 0; A.fast = A.ema < 18 ? A.fast + sec : 0;
@@ -557,7 +559,7 @@ export class Store3D {
     const setPR = (p) => { r.setPixelRatio(p); this.resize(this.view.w, this.view.h); };
     if (A.trial) {
       if ((A.trial.t -= sec) > 0) return;
-      if (A.ema > A.trial.ema * 0.9) { setPR(A.trial.from); A.lockDown = Math.min(300, 30 * 2 ** A.fails++); } else A.lockUp = 30;
+      if (A.ema > A.trial.ema * 0.9) { setPR(A.trial.from); A.lockDown = 1e9; } else A.lockUp = 1e9;   // one try each way: every change re-makes the render targets
       A.trial = null; A.slow = A.fast = 0; return;
     }
     if (A.aoTrial) {
@@ -567,7 +569,8 @@ export class Store3D {
     }
     if (A.slow > 1.5 && !A.lockAO && L.aoActive) { L.setAO(false); A.aoTrial = { ema: A.ema, t: 2 }; A.slow = 0; return; }
     if (A.slow > 1.5 && !A.lockDown && pr > A.min) { A.trial = { from: pr, ema: A.ema, t: 2 }; setPR(Math.max(A.min, pr - 0.25)); A.slow = 0; return; }
-    if (A.fast > 6 && !A.lockUp && pr < A.max) { setPR(Math.min(A.max, pr + 0.25)); A.fast = 0; return; }
+    // (no stepping the pixel ratio back up: on the owner's phone the page restarted 4 s into a store run, Dec 27 2026, and every
+    // step re-makes the render targets, so it only steps down, plus one step back if a step didn't help)
     if (A.fast > 6 && !A.lockUp && pr >= A.max && !L.aoActive && !A.lockAO) { L.setAO(true); A.fast = 0; }
   }
   /** world -> CSS px on screen (for the alignment check and overlays) */
