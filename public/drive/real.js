@@ -12,6 +12,7 @@
 // Every shader patch is chained onto the one already on the material (like roads.js withCutaway) and gets its own
 // customProgramCacheKey, so nothing the comic look relies on is replaced.
 import * as THREE from './vendor/three.module.min.js';
+import { POLISH } from './polish.js';
 import { hooks } from './mode.js';
 import { GLOW } from './daylight.js';
 import { lampPools, lightHero, shopSpill, lampLight } from './streetlight.js';
@@ -195,6 +196,27 @@ export function tuneWeather(w, { scene, renderer, sun, hemi, look }) {
 }
 
 // ------------------------------------------------------------------ the world
+// ?fx=new only (polish.js): weathering on the walls. Value noise from the wall's own hash, in facade metres (vFac: along the wall, up it).
+const WEATHER_FN = `
+      float wNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }`;
+const WEATHER_GLSL = `
+        { // weathering: two scales of staining, rain streaks below each sill, runoff under the parapet, splash grime at the foot
+          vec2 wp = vFac * vec2(0.11, 0.085) + seed * 37.0;
+          float big = wNoise(wp) * 0.6 + wNoise(wp * 2.3 + 5.1) * 0.4, fine = wNoise(vFac * 1.7 + seed * 11.0);
+          float stain = smoothstep(0.25, 0.75, big) * (0.55 + 0.9 * fine);
+          float half_ = 0.5 * (hi.x - lo.x), colx = abs(cell.x - 0.5 * (lo.x + hi.x)) / max(half_, 1e-3);
+          float drop = (lo.y - cell.y) * floorH;                                     // metres below this floor's sill
+          float sn = wNoise(vec2(vFac.x * 11.0, vFac.y * 0.22 + seed * 3.0));     // thin vertical runs, not blocks
+          float streak = step(0.5, id.y) * step(0.0, drop) * (1.0 - smoothstep(0.0, 2.6, drop)) * (1.0 - smoothstep(0.45, 1.1, colx)) * sn * sn;
+          float roof = smoothstep(height - 1.6, height - 0.1, vFac.y) * (0.55 + 0.45 * wNoise(vec2(vFac.x * 1.3, seed * 5.0)));
+          float splash = (1.0 - smoothstep(0.0, 1.1, vFac.y)) * (0.6 + 0.4 * fine);
+          float far = smoothstep(0.5, 3.0, max(fwidth(vFac.x), fwidth(vFac.y)));   // far away: the patches only, the fine breakup averages out
+          float dirt = clamp(stain * 0.45 + mix(streak * 0.6 + roof * 0.45 + splash * 0.35, (roof + splash) * 0.22, far), 0.0, 0.7) * (1.0 - win);
+          vec3 tone = mix(vec3(0.93, 0.95, 1.0), vec3(1.05, 1.0, 0.92), h21(vec2(seed * 7.0, 1.7))) * mix(0.9, 1.04, h21(vec2(seed * 3.0, 8.1)));   // each building a touch warmer or cooler, lighter or darker
+          diffuseColor.rgb = mix(diffuseColor.rgb * mix(vec3(1.0), tone, 1.0 - win), diffuseColor.rgb * vec3(0.55, 0.52, 0.47), dirt);
+          wRough = mix(wRough, min(1.0, wRough + 0.18), dirt);
+        }`;
 function wallPatch(T) {
   return (sh) => {
     Object.assign(sh.uniforms, {
@@ -210,7 +232,7 @@ function wallPatch(T) {
       ${GLSL_TBN}
       float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       vec3 wEm = vec3(0.0), wEmD = vec3(0.0);   // light given off: wEm only when it is dark (uLit), wEmD always (a sign's own faint colour)
-      float wRough = 0.8, wMetal = 0.0, wAO = 1.0; vec3 wNr = vec3(0.5, 0.5, 1.0); vec2 wTilt = vec2(0.0), wUv = vec2(0.0);`);
+      float wRough = 0.8, wMetal = 0.0, wAO = 1.0; vec3 wNr = vec3(0.5, 0.5, 1.0); vec2 wTilt = vec2(0.0), wUv = vec2(0.0);${POLISH ? WEATHER_FN : ''}`);
     f = rep(f, '#include <color_fragment>', `
       float style = vInfo.x, height = vInfo.y, seed = vInfo.z;
       // (at night, uDark, the building's seed is snapped to a 1/4096 grid: it is one value per building, but its interpolation wobbles in the last bits from
@@ -291,7 +313,7 @@ function wallPatch(T) {
           wEmD += sc * tube * inB * 0.06;
           wRough = mix(wRough, 0.3, inB);
         }
-      }
+${POLISH ? WEATHER_GLSL : ''}      }
       diffuseColor.rgb *= mix(1.0, 0.8, 1.0 - smoothstep(0.0, 0.25, vFac.y));       // street grime`);
     f = rep(f, '#include <roughnessmap_fragment>', 'roughnessFactor = wRough;');
     f = rep(f, '#include <metalnessmap_fragment>', 'metalnessFactor = wMetal;');
