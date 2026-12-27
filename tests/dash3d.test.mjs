@@ -208,3 +208,12 @@ test('the eight-step look: on for everybody, the first look still there, slow dr
   assert.ok(!/Math\.random/.test(src + post)); assert.ok(+src.match(/haze: ([\d.]+)/)[1] < 0.01, 'more haze than this washes the colours out');
   const gl = Object.fromEntries([...src.match(/GLOSS = \{([^}]*)\}/)[1].matchAll(/(\w+): (\d+)/g)].map((m) => [m[1], +m[2]])); for (const k of ['jug', 'carton', 'box', 'flat']) assert.ok(gl[k] < 3, k + ' has flat cardboard sides: a sheen there looks like chalk'); assert.ok(gl.bottle > 6 && gl.can > 6);
 });
+
+test("the overhead game's sounds and tune, note for note", async () => {
+  const O = await import('../public/dash3d/overhead-sound.js'), csd = readFileSync(new URL('../standalone/csd.js', import.meta.url), 'utf8'), a = csd.indexOf('var sfx={'), from = csd.slice(a, csd.indexOf('\n};', a) + 3), wind = +csd.match(/LUNGE_WIND=([\d.]+)/)[1];
+  const take = (l) => (...q) => l.push([q[0], q[1] || 0, q[2], q[3], q[4], q[5] || 0].map((v) => (typeof v === 'number' ? +v.toFixed(6) : v))), l1 = [], l2 = [], theirs = new Function('tone', 'LUNGE_WIND', from + 'return sfx;')(take(l1), wind), ours = O.effects(take(l2), wind);
+  for (const k of Object.keys(theirs)) { if (k === 'win') continue;   // the short win jingle is not played there any more (the fanfare is)
+    assert.ok(ours[k], k + ' is missing'); l1.length = l2.length = 0; theirs[k](0.5); ours[k](0.5); assert.deepEqual(l2, l1, k); }
+  assert.deepEqual(O.TUNE.calm, JSON.parse(csd.match(/BASS=(\[[^\]]*\])/)[1])); assert.deepEqual(O.TUNE.hot, JSON.parse(csd.match(/BASS_HOT=(\[[^\]]*\])/)[1])); assert.equal(O.TUNE.root, +csd.match(/ROOT=(\d+)/)[1]); assert.equal(O.TUNE.step * 1000, +csd.match(/\},(\d+)\);\n\}\n\n\/\* -+ leaderboard/)[1]);
+  const main = readFileSync(new URL('../public/dash3d/main.js', import.meta.url), 'utf8'); for (const k of Object.keys(ours)) if (k !== 'beat') assert.ok(main.includes(`snd.fx.${k}(`), k + ' is never played');
+});
