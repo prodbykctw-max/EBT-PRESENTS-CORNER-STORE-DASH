@@ -114,11 +114,14 @@ const macrotask = () => new Promise((ok) => { const c = new MessageChannel(); c.
 
 export async function startDrive({ mount = document.body, muted = false, onDone = () => {}, onProgress = () => {}, look: lookOption, intro: introOption, prepared: PREP = null } = {}) {
   const RETRY = retryNext; retryNext = false;
-  // a prepared drive is frozen until START DRIVE is tapped (PREP.started); while it builds it gives the page a turn between its parts (`if (frozen()) await macrotask()`), and `slice()` does the same inside a long loop every ~8 ms
+  // a prepared drive is frozen until START DRIVE is tapped (PREP.started); while it builds it gives the page a turn between its parts (`if (turns()) await macrotask()`), and `slice()` does the same inside a long loop every ~8 ms
   const frozen = () => !!PREP && !PREP.started;
-  pace.ms = 8; pace.slow = !!PREP;   // (steps.js: only a prepared drive that has not been started gives the page turns; START DRIVE, or any normal start, builds back to back)
+  // A prepared drive keeps giving the page turns until it is built, START DRIVE or not (Dec 27 2026: tapped mid-build on the owner's phone, the rest of the build ran
+  // as one 11 s block, so the loader could not even be painted and the how-to sat there as if the button were dead). After START the pieces are longer (pace.ms 120).
+  const turns = () => !!PREP && (!PREP.started || PREP.state !== 'ready');
+  pace.ms = 8; pace.slow = !!PREP;   // (steps.js: only a prepared drive gives the page turns, until it is built; any normal start builds back to back)
   let sliceAt = performance.now();
-  const slice = () => { if (!frozen() || performance.now() - sliceAt < pace.ms) return null; return macrotask().then(() => { sliceAt = performance.now(); }); };
+  const slice = () => { if (!turns() || performance.now() - sliceAt < pace.ms) return null; return macrotask().then(() => { sliceAt = performance.now(); }); };
   const host = { onDone, onProgress };   // (a prepared drive gets the real ones at START)
   WIND.value = 0;   // the tree canopies' sway clock starts from the same place on every start (a restart is exactly a fresh start)
   // which look: the realistic look (the default) or the comic ink look (?look=comic, or startDrive({ look: 'comic' })); mode.js
@@ -145,7 +148,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   const audio = new DriveAudio({ muted });
   if (!PREP) audio.unlock(); // still inside the START tap's user activation on most browsers
   // A prepared drive makes no sound and takes no input until START DRIVE: this is that tap (called from the host's click handler, so the AudioContext starts inside the gesture, as it always did)
-  if (PREP) PREP.begin = (o) => { if (o.onDone) host.onDone = o.onDone; if (o.onProgress) host.onProgress = o.onProgress; audio.setMuted(!!o.muted); PREP.started = true; pace.slow = false; audio.unlock(); };
+  if (PREP) PREP.begin = (o) => { if (o.onDone) host.onDone = o.onDone; if (o.onProgress) host.onProgress = o.onProgress; audio.setMuted(!!o.muted); PREP.started = true; pace.slow = PREP.state !== 'ready'; pace.ms = Math.max(pace.ms, 120); audio.unlock(); };
   const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
   const MOBILE = matchMedia('(pointer: coarse)').matches;
   const realReady = REAL ? import('./real.js').then(async (R) => ({ R, T: await R.loadTextures(BASE, { mobile: MOBILE }) })).catch((e) => { console.warn('realistic look unavailable, drawing the comic look:', e?.message || e); return null; }) : null;   // the realistic look's code and its 1K scans load alongside the rest
@@ -200,7 +203,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   ]);
   useBakedSetback(setbackFile);
   mk('downloaded'); coreOpen();
-  if (frozen()) await macrotask();
+  if (turns()) await macrotask();
   // the car and the character are not needed to BUILD the city, so the city starts building without waiting for them: warm.js downloads them after the files the city needs
   // (the `later` group) and this load joins that download, so they arrive while the city is built. They are awaited just before the world is made (below), so every Math.random
   // draw they make (the ids of what GLTFLoader makes) still lands before the traffic, crowd and planner take theirs: the stream is exactly the one it was.
@@ -263,7 +266,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   const camera = new THREE.PerspectiveCamera(42, 1, 2, 3000);
   // the look pass: GTA Chinatown Wars ink + comic shading, or the realistic look's post chain (the same API: target, resize, render)
   const comic = RL ? new RL.RealLook(renderer, scene, camera, { mobile: MOBILE, tape: true }) : new Look(renderer, scene, camera, { mobile: MOBILE });
-  if (frozen()) await macrotask();
+  if (turns()) await macrotask();
 
   // shared tiling textures come from the hero glTF materials, so they download once
   const tex = {};
@@ -278,7 +281,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   const tl = new THREE.TextureLoader();
   const [asphalt, asphaltNor, grass, grassNor, bark, barkNor, leaves, tuft] = await Promise.all(['tex/asphalt_diff.webp', 'tex/asphalt_nor.webp',
     'tex/grass_diff.webp', 'tex/grass_nor.webp', 'tex/bark.webp', 'tex/bark_nor.webp', 'tex/leaves.webp', 'tex/grass_tuft.webp'].map((f) => tl.loadAsync(new URL(f, BASE).href)));
-  if (frozen()) await macrotask();
+  if (turns()) await macrotask();
   for (const t of [grass, bark, leaves, tuft]) t.colorSpace = THREE.SRGBColorSpace;   // CC0 Poly Haven: leafy_grass, island_tree_02, grass_bermuda_01
   Object.assign(tex, { grass, grassNor, bark, barkNor, leaves, tuft });
   asphalt.colorSpace = THREE.SRGBColorSpace;
@@ -291,19 +294,19 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   // (the same build as buildCity(), a part at a time: a prepared drive gives the page a turn between the parts)
   const cityBuild = buildCitySteps(W, tex, ground, route, props.scene, trees.scene);
   let cityStep = cityBuild.next();
-  while (!cityStep.done) { if (frozen()) await macrotask(); cityStep = cityBuild.next(); }
+  while (!cityStep.done) { if (turns()) await macrotask(); cityStep = cityBuild.next(); }
   const city = cityStep.value;
   mk('buildCity');
-  if (frozen()) await macrotask();
+  if (turns()) await macrotask();
   if (RL) RL.upgradeCity({ city, T: realTex, scene, hero: hero.scene });   // PBR facades, worn roads, concrete, lit trees (real.js)
   mk('upgradeCity');
-  if (frozen()) await macrotask();
+  if (turns()) await macrotask();
   scene.add(city.group, hero.scene);
   // the city and the storefront row never move: their matrices are worked out once here, instead of three.js
   // recomposing every one of their hundreds of objects every frame (and again for the shadow pass)
   scene.matrixAutoUpdate = false;
   for (const g of [city.group, hero.scene]) { g.updateMatrixWorld(true); g.traverse((o) => { o.matrixAutoUpdate = false; }); }
-  if (frozen()) await macrotask();
+  if (turns()) await macrotask();
 
   // lights: the sun follows the car so its shadow map stays sharp where you are
   const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x7a6a55, 1.2);   // warm bounce: flat, sunny comic light
@@ -317,7 +320,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   if (RL) RL.tuneWeather(weather, { scene, renderer, sun, hemi, look: comic });   // physical light: warm sun, weak hemisphere fill, the sky's environment, haze
   // wheels read the height of the actual road triangles under them (never a formula that could disagree)
   const roadSurface = new TopSurface(city.streets.drivable);
-  if (frozen()) await macrotask();
+  if (turns()) await macrotask();
   const surfAt = (x, y, below) => { const h = roadSurface.top(x, -y, below); return h ? h.y : null; };
   // ---------- the run, the car ----------
   // parking space: in front of the store, in the curbside parking lane (or at the right curb if there isn't one)
@@ -339,7 +342,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
     if (anim) { try { animals = new anim.m.Animals(anim.data, scene, { mobile: MOBILE }); } catch (e) { console.warn('realistic animals unavailable, drawing the usual ones:', e?.message || e); } }   // (made under a private random generator: the shared stream is untouched)
   }
   mk('cars-people-ready');
-  if (frozen()) await macrotask();
+  if (turns()) await macrotask();
   const world = new World({ route, props: props.scene, scene, W, sEnd: spot.s, audio, surfAt, camera, marks: city.streets.routeMarks, carSets, animals });
   for (const cs of Object.values(world.carSets)) cs.shadowOnly(renderer);   // the cars' shadow proxies are drawn in the sun's shadow pass only
   // the sun's shadow box, so the props that can't cast a shadow into it skip the shadow pass (World.render)
@@ -350,7 +353,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   const trams = world.trams = new Streetcars({ W, route, ground, surfAt, scene, props: props.scene, world, audio });
   if (RL) RL.upgradeRails(scene.getObjectByName('tram_rails'));   // the realistic look: matte rails at night, no moonlit blue-white lines (real.js)
   const onRouteRoad = (x, y) => roadSurface.top(x, -y, ground(x, y) + 1.2)?.name === 'route_road';
-  if (frozen()) await macrotask();
+  if (turns()) await macrotask();
   // what people's feet stand on (the crowd, dogs, water sellers): the road surface, and the curbs along the route. (The curbs
   // are not in `roadSurface`: wheels and the player's feet never read them. Only the triangles within ~25 m of the route are kept.)
   const nearRoute = new Set();
@@ -372,16 +375,16 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   };
   city.group.traverse((o) => { if (o.userData.wbox && /^(curbs|crosswalks|cover_)/.test(o.name) && meshNear(o.userData.wbox)) flat.push(o); });
   hero.scene.traverse((o) => { if (o.isMesh && /^SIDEWALK_hero/.test(o.name)) flat.push(o); });
-  if (frozen()) await macrotask();
+  if (turns()) await macrotask();
   const feetSurface = flat.length ? new TopSurface(flat, 8, nearTri) : null;
   const footAt = (x, y, below) => {
     const a = roadSurface.top(x, -y, below), b = feetSurface ? feetSurface.top(x, -y, below) : null;
     return a && b ? Math.max(a.y, b.y) : a ? a.y : b ? b.y : null;
   };
   world.footAt = footAt; world.feet = { surface: feetSurface, rebuild: () => (flat.length ? new TopSurface(flat, 8, nearTri) : null) };   // (rebuild: for measuring the load-time cost)
-  if (frozen()) await macrotask();
+  if (turns()) await macrotask();
   const heroWalls = heroSegments(hero.scene, ground(SPOT.x, SPOT.y));   // (the hand-built row's wall slices: the crowd's corral and the runner's collision world both use them)
-  if (frozen()) await macrotask();
+  if (turns()) await macrotask();
   const crowd = world.crowd = new Crowd({
     route, ground, surfAt, heightAt: footAt, scene, camera, spot, mobile: MOBILE, isFree: city.isFree, alt: altPeople, blob: ContactBlobs,
     walls: city.walls, heroWalls, roads: city.streets.index,
@@ -392,19 +395,19 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   crowd.shadowBox = world.shadowBox;
   crowd.vehicles = () => world.ambient;   // (walking groups wait at a side street's mouth while a vehicle drives through it)
   mk('crowd');
-  if (frozen()) await macrotask();
+  if (turns()) await macrotask();
   world.relocateDogs();   // (the dogs were placed before the crowd existed: out of any stretch with no room between curb and wall)
   world.planCorners(signals);   // water sellers and panhandlers working the red lights
   // flocks fly over the roofs: height of whatever is under a point (roofs, freeway decks, landmarks), by a ray from above
   // (rayTargets: the same roofs, freeway and storefronts cut into small tiles, so a ray tests only what's under it)
-  if (frozen()) await macrotask();
+  if (turns()) await macrotask();
   const roofRay = new THREE.Raycaster(), roofHits = rayTargets([city.group.getObjectByName('roofs'), city.freeway.group, hero.scene].filter(Boolean)), down = new THREE.Vector3(0, -1, 0);
   const roofAt = (x, y) => { roofRay.set(toV3(x, y, 400), down); const h = roofRay.intersectObjects(roofHits, true)[0]; return h ? h.point.y : ground(x, y); };
   const groundAt = (x, y) => Math.max(surfAt(x, y, ground(x, y) + 1.2) ?? -Infinity, ground(x, y) + LEVEL.TERRAIN);
   const birds = world.birds = new Birds({ scene, props: props.scene, route, roofAt, groundAt, isFree: city.isFree, sEnd: spot.s,
     trees: [...(city.furniture.tree_round || []), ...(city.furniture.tree_upright || [])],
     occupied: (s, d) => world.ents.some((e) => e.alive && Math.abs(e.s - s) < 7 && Math.abs(e.d - d) < 2.5), visible: (x, y, z, r) => world.visible(x, y, z, r), mobile: MOBILE, animals, camera });
-  if (frozen()) await macrotask();
+  if (turns()) await macrotask();
   const carModel = carGltf.scene;
   if (RL) RL.upgradeCar(carModel, realTex);   // clearcoat paint, real glass and rubber (before the brake lamps are looked for just below)
   carModel.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
@@ -441,7 +444,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   scene.add(spotGroup);
   // red path lines + amber chevrons on the road ahead: the realistic look only (guide.js)
   const guide = RL ? new Guide({ scene, route, ground, surfAt, spot }) : null;
-  if (frozen()) await macrotask();
+  if (turns()) await macrotask();
 
   // ---------- input: you drive it (GTA Chinatown Wars layout) ----------
   // Phone: ◀ ▶ steer (bottom left), GAS, BRAKE (hold at a stop to reverse) and HORN (bottom right), all held
@@ -572,9 +575,9 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
     camera.updateProjectionMatrix();
   };
   addEventListener('resize', resize);
-  if (frozen()) await macrotask();   // (the render targets are made here: a task of their own)
+  if (turns()) await macrotask();   // (the render targets are made here: a task of their own)
   resize();
-  if (frozen()) await macrotask();
+  if (turns()) await macrotask();
   // ---------- adaptive resolution (phones that can't keep up) ----------
   // The picture is drawn at the sharpest pixel ratio set above. If frames keep coming slower than 60 a second (on
   // average over ~10 frames, longer than 21.7 ms) for 1.5 s, a phone's GPU is falling behind (or throttling as it warms
@@ -795,7 +798,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
     const N = 240, dt = clip.duration / N, tr = bones.map(() => []), w = new THREE.Vector3();
     let low = Infinity;
     for (let i = 0; i <= N; i++) {
-      if (frozen()) await slice();
+      if (turns()) await slice();
       mx.setTime(i * dt); o.updateMatrixWorld(true);
       bones.forEach((b, k) => { b.getWorldPosition(w); tr[k].push([w.z, w.y]); low = Math.min(low, w.y); });
       for (const t of toes) low = Math.min(low, t.getWorldPosition(w).y);
@@ -823,12 +826,12 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
     return { o, blob, mixer, act, run: act.run, plantRun: run.plant, plantWalk: walk.plant, sink: stand.low - run.low,
       s: 0, d: 0, v: 0, dv: 0, acc: 0, nudge: 0, z: 0, stun: 0, pause: 0, phase: 0, yaw: null, lean: 0, roll: 0, hit: null, ps: 0, pd: 0 };
   }
-  if (frozen()) await macrotask();
+  if (turns()) await macrotask();
   const me = await makePerson(false);
-  if (frozen()) await macrotask();
+  if (turns()) await macrotask();
   const him = await makePerson(true);
   if (RL) RL.lightPeople([me.o, him.o]);   // the realistic look: you and the bully readable at night (real.js; nothing changes by day)
-  if (frozen()) await macrotask();
+  if (turns()) await macrotask();
 
   // ---------- the line you run along ----------
   // Built once from the street itself (every 0.5 m): the curb side of the sidewalk, the building line (the actual
@@ -968,9 +971,9 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   // are what is solid. roam.js holds the walls (every building's edges and footprint, the hand-built row's wall slices, the freeway's barriers and piers), every tree, pole, bench,
   // bin, hydrant and shelter, and the edge of the map; here are the moving things (cars, people, the bully) and how the person is driven. s and d (along and across the route)
   // are worked out from the position every step, because the traffic and the crowd read them.
-  if (frozen()) await macrotask();
+  if (turns()) await macrotask();
   const walk = walkWorldFor({ city, heroWalls, shelters: trams.shelters, poles: heroMove.poles, W });
-  if (frozen()) await macrotask();
+  if (turns()) await macrotask();
   const doorP = route.at(doorS, doorD), DOOR = { x: doorP.x, y: doorP.y };   // the driver's door, in the world plane
   const DOOR_REACH = 1.2;   // m from the door at which you are in
   const startP = route.at(FOOT.start, footLineD(FOOT.start)), startH = route.at(FOOT.start - FOOT.bullyBehind, footLineD(FOOT.start - FOOT.bullyBehind));
@@ -1791,7 +1794,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   // mid-drive freezes the frame it happens in. compile() covers every material in the scene, shown or not; with
   // KHR_parallel_shader_compile the browser builds them in the background.
   let compiled = null;
-  if (frozen()) {
+  if (turns()) {
     // a prepared drive hands the materials to compileAsync one object at a time (each new material once, the lights and fog still the scene's own: its third argument), giving the page a turn
     // between them: the one call over the whole scene writes every shader's source in one go, which holds the page up for a second on a phone. The programs are the same ones.
     const seenMat = new Set(), objs = [], jobs = [];
@@ -1807,9 +1810,9 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   const sent = new Set();
   const sendTex = (v) => { if (!v || sent.has(v)) return; sent.add(v); try { renderer.initTexture(v); } catch {} };
   const texList = []; scene.traverse((o) => { for (const m of [].concat(o.material || [])) for (const v of Object.values(m)) if (v?.isTexture) texList.push(v); });
-  for (const v of texList) { sendTex(v); if (frozen()) await slice(); }
+  for (const v of texList) { sendTex(v); if (turns()) await slice(); }
   // (the new people's baked-animation textures are shader uniforms, not material properties, so the loop above cannot see them)
-  for (const l of world.crowd?.alt?.lods || []) for (const v of Object.values(l.uniforms || {})) if (v?.value?.isTexture) { sendTex(v.value); if (frozen()) await slice(); }
+  for (const l of world.crowd?.alt?.lods || []) for (const v of Object.values(l.uniforms || {})) if (v?.value?.isTexture) { sendTex(v.value); if (turns()) await slice(); }
   // The loader stays up until the first picture is actually on screen. That first frame is the slow one (the GPU
   // builds every shader and uploads every texture it needs), so it runs under the loader: placing you, the bully and
   // the camera, then drawing. Then two display frames for it to reach the screen, and only then the loader fades
@@ -1820,9 +1823,9 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   if (PREP) {
     // A prepared drive draws that first frame once, with no loop behind it (a frozen drive costs nothing), and then waits for START DRIVE: the clock, the traffic, the bully, the flyover and the sound all begin there.
     // (the shaders were building in the background since compileAsync above: let them finish before the one blocking draw)
-    if (frozen() && compiled) { await compiled; if (frozen()) await macrotask(); }
+    if (frozen() && compiled) { await compiled; if (turns()) await macrotask(); }
     last = performance.now(); once = true; try { frame(); } finally { once = false; } holding = true;
-    mk('first-frame'); mk('prepared'); PREP.state = 'ready'; PREP.onReady(!PREP.failed);
+    mk('first-frame'); mk('prepared'); PREP.state = 'ready'; pace.slow = false; PREP.onReady(!PREP.failed);
     await PREP.gate;
   } else { last = performance.now(); frame(); holding = true; mk('first-frame'); }
   if (PREP?.instant) {
