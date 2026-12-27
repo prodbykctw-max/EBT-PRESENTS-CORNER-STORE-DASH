@@ -59,6 +59,7 @@ const held = () => { try { return !!(HOLD && HOLD()); } catch { return false; } 
 const waitHold = () => (held() ? new Promise((r) => { const k = () => (held() ? setTimeout(k, 150) : r()); setTimeout(k, 150); }) : undefined);
 const yieldNow = () => { SYNC = false; return new Promise((r) => setTimeout(r, 0)).then(waitHold); };
 const lap = (o, k) => { const t = performance.now(); o[k] = Math.round(t - (o._t || t)); o._t = t; };   // how long each build step held the page (init().timings)   // init() gives the page back between its big steps (the how-to-play stays responsive)
+const CASHIERS = ['nia', 'dee'], CASHIER_MS = 8000;   // who stands at the top lanes' registers (dash3d/people), and how long the store waits for them
 const KEY_DIR = new THREE.Vector3(-0.3, 1.0, -0.45).normalize();         // toward the key light: high up like the ceiling lights, a little north-west so shadows are shorter than before but clearly there (Nov 23 2026, owner: overhead light with real shadows; was -0.42, 1.0, -0.62: long diagonal shadows)
 
 /** The store's light and colour, one line to edit. key / hemi / env: the ceiling light, the fill and the reflections; ex: exposure (overall
@@ -176,7 +177,7 @@ export class Store3D {
     key.target.position.copy(c); key.position.copy(c).addScaledVector(KEY_DIR, 70); key.target.updateMatrixWorld(); key.updateMatrixWorld(); key.shadow.camera.updateProjectionMatrix();
     key.shadow.autoUpdate = false; key.shadow.needsUpdate = true;   // static: drawn on the first frame only
     lap(TM, 'structureLights'); await yieldNow(); SYNC = true; this.buildSidewalk(concD, concN); lap(TM, 'sidewalk'); this.buildDecals(whiteUV); lap(TM, 'decals'); await yieldNow(); SYNC = true; this.buildItems(); this.buildHighlight(); lap(TM, 'items');
-    await off(Promise.all([this.loadPeople(), this.loadItemModels()])); SYNC = true; lap(TM, 'people'); await yieldNow(); SYNC = true;
+    await off(Promise.all([this.loadPeople(), this.loadItemModels(), this.loadCashiers()])); SYNC = true; lap(TM, 'people'); await yieldNow(); SYNC = true;
     this.applyTune();   // the store's light and colour (TUNE): the game uses exactly what the preview page shows
     if (POLISH) { const { addPolish } = await off(import('./polish.js')); SYNC = true; addPolish(this); lap(TM, 'polish'); }   // ?fx=new only (store3d/polish.js)
     this.resize(this.view.w, this.view.h);
@@ -467,6 +468,33 @@ export class Store3D {
     };
     this.actors.player = mk(false); this.actors.bully = mk(true);
   }
+  /**
+   * The cashiers (Dec 27 2026, owner: "it ain't no cashier in the store which is crazy... maybe it's self checkout"): two of the first-person game's
+   * Microsoft Rocketbox people (dash3d/people, MIT, licence beside them) behind the registers of the top two lanes, the third lane left as self checkout.
+   * Each stands just past her register, her legs inside the counter the way a person behind one is hidden, facing the lane, on her idle loop.
+   * Never blocks the store: a cashier who hasn't arrived in CASHIER_MS is simply not there this run (the store's own people and pickups go on).
+   */
+  async loadCashiers() {
+    if (/[?&]cashier=0\b/.test(typeof location !== 'undefined' ? location.search : '')) return;
+    try {
+      const at = (n) => new URL('../dash3d/people/' + n, import.meta.url).href, loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+      const tl = new THREE.TextureLoader(), tex = async (n) => { const t = await tl.loadAsync(at(n)); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; return t; };
+      const lanes = this.structure.info.fixtures.filter((f) => f.kind === 'checkout').sort((a, b) => a.box[1] - b.box[1]).slice(0, CASHIERS.length);
+      const late = new Promise((_, no) => setTimeout(() => no(new Error('cashiers: late')), CASHIER_MS));
+      const files = await Promise.race([Promise.all(['dee', ...CASHIERS].filter((v, i, a) => a.indexOf(v) === i).map(async (id) => [id, await loader.loadAsync(at(id + '.glb'))])), late]);
+      const F = Object.fromEntries(files), clips = F.dee.animations.filter((c) => /idle|look/.test(c.name));
+      this.cashiers = [];
+      for (let i = 0; i < lanes.length; i++) {
+        const id = CASHIERS[i], o = id === 'dee' ? F.dee.scene : F[id].scene, [, , x1, z1] = lanes[i].box, maps = {};
+        const meshes = []; o.traverse((q) => { if (q.isMesh) meshes.push(q); });
+        for (const q of meshes) { const kind = q.material.name.split('_').pop(); try { maps[kind] ||= await Promise.race([tex(`${id}_${kind}.webp`), late]); } catch { /* plain */ }
+          q.material = new THREE.MeshStandardMaterial({ map: maps[kind] || null, roughness: 0.8, side: kind === 'opacity' ? THREE.DoubleSide : THREE.FrontSide, alphaTest: kind === 'opacity' ? 0.45 : 0 }); q.frustumCulled = false; q.castShadow = false; q.receiveShadow = true; }
+        o.position.set(x1 - 0.42, 0.06, z1 - 1.25); o.rotation.y = -Math.PI / 2;   // past the till (structure.js checkout: rx = x1 - 1.0, rz = z1 - 1.25), facing the belt and the lane
+        const mixer = new THREE.AnimationMixer(o); clips.forEach((c, k) => { const a = mixer.clipAction(c); a.setLoop(THREE.LoopPingPong, Infinity); a.play(); a.setEffectiveWeight(k === i % clips.length ? 1 : 0); a.time = (i * 1.7) % c.duration; });
+        this.root.add(o); this.cashiers.push({ o, mixer });
+      }
+    } catch (e) { console.warn('store3d: no cashiers this run:', e && e.message); this.cashiers = []; }
+  }
   /** flatten each visible person into their shadow target along the key light (only they move, so only they cast live shadows) */
   renderShadows() {
     const r = this.renderer, sc = this.scene, kx = KEY_DIR.x / KEY_DIR.y, kz = KEY_DIR.z / KEY_DIR.y, bg = sc.background, env = sc.environment, ov = sc.overrideMaterial, prevRT = r.getRenderTarget();
@@ -582,6 +610,7 @@ export class Store3D {
     const sw = motion ? 0.5 + 0.5 * Math.sin(this.t * Math.PI) : 0.5;
     for (const g of this.items) if (g.visible) { g.userData.ring.material.opacity = 0.55 + 0.25 * sw; g.userData.inner.position.y = 0.32 + (motion ? 0.05 * Math.sin(this.t * Math.PI * 0.9) : 0); }
     this.adaptRes(performance.now());
+    if (this.cashiers?.length) { const d = Math.min(0.1, Math.max(0, this.t - (this._ct ?? this.t))); this._ct = this.t; if (motion) for (const c of this.cashiers) c.mixer.update(d); }
     this.renderer.info.reset();
     withoutRandom(() => { this.renderShadows(); this.look.render(); });
     if (!this._trimmed && !this.key.shadow.needsUpdate) this.trimHidden();   // the static shadow map is drawn: from now on only the camera sees the store
