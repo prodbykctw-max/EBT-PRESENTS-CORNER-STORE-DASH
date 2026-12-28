@@ -288,6 +288,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   Object.assign(tex, { map: asphalt, normal: asphaltNor, asphalt });
   for (const t of Object.values(tex)) if (t) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }
   const ground = makeGround(W);
+  const weatherSun = new THREE.Vector3(-0.5, 0.8, 0.35).normalize();   // where the sun is, for the tree cards' shade (set once the weather is known)
   const route = new RouteFrame(W, ground, 200); // road continues 200 m past the store: traffic drives on out of view
   const heroMove = setBackHero(hero.scene, route);   // wide sidewalks: the corner store's row moves back from the curb, with its sidewalk slab and street sign (city.js; the other buildings: setback.js, from buildCity)
   mk('assets-ready');
@@ -300,6 +301,12 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   if (turns()) await macrotask();
   if (RL) RL.upgradeCity({ city, T: realTex, scene, hero: hero.scene });   // PBR facades, worn roads, concrete, lit trees (real.js)
   mk('upgradeCity');
+  if (turns()) await macrotask();
+  // the far street trees become pictures of themselves (treecards.js): the near ones stay the real model. Realistic look only; ?treecards=0 turns it off
+  let cards = null;
+  if (RL && RL.TREE_CARDS_ON) { try { cards = RL.treeCards({ city, renderer, tex, mobile: MOBILE, sunDir: weatherSun, leafLight: RL.cardLeafLight }); } catch (e) { console.warn('tree cards', e); } }
+  if (cards) { const cull = city.cull; city.cull = (cam, fog) => { cards.update(cam.position); cull(cam, fog); }; }
+  mk('treeCards');
   if (turns()) await macrotask();
   scene.add(city.group, hero.scene);
   // the city and the storefront row never move: their matrices are worked out once here, instead of three.js
@@ -317,6 +324,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
   if (RL) RL.shadows(sun, MOBILE);   // the realistic look: one tightened sun shadow instead of the comic look's coarse +/-110 m box
   scene.add(hemi, sun, sun.target);
   const sky = applyWeather(weather, { scene, renderer, sun, hemi, roads: city.surfaces, real: !!RL });
+  if (sun.userData.dir) weatherSun.copy(sun.userData.dir).normalize();
   if (RL) RL.tuneWeather(weather, { scene, renderer, sun, hemi, look: comic });   // physical light: warm sun, weak hemisphere fill, the sky's environment, haze
   // wheels read the height of the actual road triangles under them (never a formula that could disagree)
   const roadSurface = new TopSurface(city.streets.drivable);
@@ -1763,6 +1771,7 @@ export async function startDrive({ mount = document.body, muted = false, onDone 
       for (const m of mats) { try { m.dispose(); } catch {} }
       geos.clear(); mats.clear();
       if (onPrepLost) renderer.domElement.removeEventListener('webglcontextlost', onPrepLost);   // (before the context is let go: it would fire)
+      cards?.dispose();
       renderer.dispose(); renderer.forceContextLoss();   // hand the GPU memory back now, not whenever the page gets round to it
       // three.js's own shared textures (its lighting look-up table) keep a 'dispose' listener from every renderer that used them, for the life of
       // the page, and through it this renderer and its canvas. Take the canvas out of the drive's root (else canvas -> root -> the root's event
