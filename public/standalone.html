@@ -12,6 +12,72 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Store Dash">
 <link rel="manifest" href="game.webmanifest">
+<style>:root{--bars-bg:#0a0a0c;--bars-ink:#fff3e0;--bars-hot:#F5C518;--bars-head:'Sedgwick Ave Display',Impact,sans-serif}</style>
+<script>/* Phone behaviour shared by every KCTW game. The same file sits in each game's repo: change it in one, copy it to all.
+   1. Sideways on a phone, Safari keeps its address bar and tabs over the top of the game. They only go away when the page is scrolled, so the page is
+      made taller than the screen, the game is pinned in place, and one swipe up on this screen puts them away. Android can go truly full screen on a tap.
+   2. A finger held down plays the game. It never opens a menu, a magnifier or a text selection. Text boxes keep working, and so does anything styled user-select:text.
+   Turned sideways in the middle of a game, the game holds still until the bars are away (a page that is still loading keeps loading).
+   This file has to come before the game's own scripts. window.__bars.showing says whether the swipe screen is up; 'bars' fires on window when that changes.
+   Try it on a computer: add ?bars=iphone or ?bars=android and make the window short and wide. */
+(function () {
+  if (window.__bars) return;
+  var d = document, H = d.documentElement, ua = navigator.userAgent, q = /[?&]bars=(\w+)/.exec(location.search), force = q && q[1], S = window.__bars = { showing: false };
+  var phone = force === 'iphone' || (!force && /iPhone|iPod/.test(ua)), android = force === 'android' || (!force && /Android/.test(ua) && /Mobile/.test(ua));
+  var app = navigator.standalone === true || ['standalone', 'fullscreen'].some(function (m) { return matchMedia('(display-mode: ' + m + ')').matches; }), inside = /Instagram|FBAN|FBAV|musical_ly|BytedanceWebview|TikTok/.test(ua), framed = false;
+  try { framed = window.top !== window; } catch (e) { framed = true; }
+
+  // holding the game: its next frame waits here, the way it would in a hidden tab
+  var raf = window.requestAnimationFrame, caf = window.cancelAnimationFrame, held = [], hid = -1, played = false;
+  window.requestAnimationFrame = function (f) { if (!(S.showing && played)) return raf.call(window, f); held.push([hid, f]); return hid--; };
+  window.cancelAnimationFrame = function (id) { if (id < 0) held = held.filter(function (h) { return h[0] !== id; }); else caf.call(window, id); };
+  addEventListener('pointerdown', function (e) { if (!S.showing) played = true; }, { capture: true, passive: true });
+
+  var typing = function (t) { t = t && t.nodeType === 3 ? t.parentElement : t; if (!t || !t.closest) return false; if (t.closest('input,textarea,select,[contenteditable=true]')) return true; var c = getComputedStyle(t); return (c.webkitUserSelect || c.userSelect) === 'text'; };
+  var css = d.createElement('style'); css.textContent =
+    'html{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text}img,a{-webkit-user-drag:none}' +
+    'html.bars-tall{height:calc(100vh + 400px)!important;height:calc(100lvh + 400px)!important;min-height:0!important;overflow:visible!important;overflow-y:auto!important;position:static!important}' +
+    'html.bars-tall body{position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;width:auto!important;height:auto!important;min-height:0!important;margin:0!important}' +
+    'html.bars-up,html.bars-up body{touch-action:pan-y!important}' +
+    '#bars{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:16px max(24px,env(safe-area-inset-right)) 16px max(24px,env(safe-area-inset-left));text-align:center;touch-action:pan-y;background:var(--bars-bg,#120d09);color:var(--bars-ink,#fff4e0);font:500 15px/1.35 var(--bars-font,system-ui,sans-serif)}#bars[hidden]{display:none}' +
+    '#bars svg{width:62px;height:74px;fill:none;stroke:var(--bars-hot,#ffb52e);stroke-width:6;stroke-linecap:round;stroke-linejoin:round;animation:bars-up 1.8s ease-in-out infinite}' +
+    '#bars b{font:700 26px/1.15 var(--bars-head,var(--bars-font,system-ui,sans-serif));letter-spacing:0}#bars p{margin:0;max-width:34em;opacity:.86}' +
+    '#bars button{all:unset;box-sizing:border-box;min-height:44px;margin-top:8px;padding:11px 22px;border:2px solid currentColor;border-radius:9px 12px 8px 13px;font:600 15px/1.2 var(--bars-font,system-ui,sans-serif);cursor:pointer;touch-action:manipulation}#bars button:focus-visible{outline:3px solid var(--bars-hot,#ffb52e);outline-offset:3px}' +
+    '@keyframes bars-up{0%,100%{transform:translateY(9px)}50%{transform:translateY(-7px)}}@media (prefers-reduced-motion:reduce){#bars svg{animation:none}}';
+  (d.head || H).appendChild(css);
+  ['contextmenu', 'selectstart', 'dragstart'].forEach(function (n) { d.addEventListener(n, function (e) { if (!typing(e.target)) e.preventDefault(); }); });
+  ['gesturestart', 'gesturechange'].forEach(function (n) { d.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false }); });
+  // on a drawing surface nothing but the game listens, so the browser's own idea of a long press is switched off at the first touch
+  d.addEventListener('touchstart', function (e) { if (e.target && e.target.tagName === 'CANVAS' && e.cancelable) e.preventDefault(); }, { passive: false });
+
+  if (!(phone || android) || app || inside || framed) return;
+  var done = false, stuck = false, swiped = false, box = null, wide = function () { return innerWidth > innerHeight; }, wait = 0, quit = 0;
+  // how much of the screen's short side the browser is keeping; typing opens the keyboard, which is not a bar
+  var kept = function () { return Math.min(screen.width, screen.height) - innerHeight; }, busy = function () { var a = d.activeElement; return !!a && (/^(TEXTAREA|SELECT)$/.test(a.tagName) || (a.tagName === 'INPUT' && !/^(checkbox|radio|button|range|submit|color|file)$/.test(a.type)) || a.isContentEditable); };
+  // the games listen on the whole page and would swallow the swipe, so touches on this screen stop here
+  ['touchstart', 'touchmove', 'touchend', 'touchcancel', 'pointerdown', 'pointermove', 'pointerup', 'mousedown', 'mouseup'].forEach(function (n) { addEventListener(n, function (e) { if (box && box.contains(e.target)) { if (n === 'touchmove') swiped = true; e.stopImmediatePropagation(); } }, { capture: true, passive: true }); });
+  function make() {
+    box = d.createElement('div'); box.id = 'bars'; box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Full screen');
+    box.innerHTML = '<svg viewBox="0 0 62 74" aria-hidden="true"><path d="M31.5 69C30 52 32.6 31 30.6 8"/><path d="M9.5 30C17 23.600 24.400 15.500 30.800 6.500 37 14.500 44 22.500 53 28"/></svg>' + (phone ? '<b>Swipe up for full screen</b><p>For no browser bars at all: Share, then Add to Home Screen.</p>' : '<b>Tap for full screen</b>') + '<button type="button">Play like this</button>';
+    H.appendChild(box); box.lastChild.onclick = function (e) { e.stopPropagation(); done = true; look(); };
+    if (android) box.addEventListener('click', function () { done = true; var f = H.requestFullscreen || H.webkitRequestFullscreen, r = f && f.call(H, { navigationUI: 'hide' }); if (r && r.catch) r.catch(function () {}); look(); });
+  }
+  function look() {
+    if (busy()) return;
+    var w = wide(); if (w && kept() <= 24) stuck = false;   // they do go away on this phone, only slowly
+    var up = w && !done && !stuck && !d.fullscreenElement && kept() > 24; if (!box) { if (!d.body) return; make(); }
+    if (phone) { if (w && !done && !stuck) { if (!H.classList.contains('bars-tall')) { H.classList.add('bars-tall'); scrollTo(0, 0); swiped = false; } } else if (!w && H.classList.contains('bars-tall')) { scrollTo(0, 0); H.classList.remove('bars-tall'); } }
+    H.classList.toggle('bars-up', up); box.hidden = !up;
+    if (phone && w && !up && H.classList.contains('bars-tall') && scrollY < 2) scrollTo(0, 60);   // back at the very top Safari would bring the bars back
+    if (S.showing !== up) { S.showing = up; try { window.dispatchEvent(new CustomEvent('bars', { detail: up })); } catch (e) {} if (!up) held.splice(0).forEach(function (h) { raf.call(window, h[1]); }); }
+  }
+  var soon = function () { clearTimeout(wait); wait = setTimeout(look, 60); };
+  addEventListener('resize', soon); addEventListener('orientationchange', function () { setTimeout(look, 350); }); if (window.visualViewport) visualViewport.addEventListener('resize', soon); d.addEventListener('fullscreenchange', soon);
+  // swiped and the bars are still there: this browser keeps them, so get out of the way
+  if (phone) addEventListener('scroll', function () { if (S.showing && swiped && scrollY > 90) { clearTimeout(quit); quit = setTimeout(function () { if (S.showing && kept() > 24) stuck = true; look(); }, 1600); } }, { passive: true });
+  if (d.body) look(); else d.addEventListener('DOMContentLoaded', look);
+})();
+</script>
 <title>Corner Store Dash: the EBT browser game</title>
 <style>
   :root{ --pink:#E85D9E; --magenta:#C2255C; --gold:#F5C518; --cream:#FFF3E0; --coral:#F08C4B; --navy:#1E2340; --ink:#0A0A0C; }
@@ -158,6 +224,12 @@
     .cn-slate{ grid-area:slate; } .cn-title{ grid-area:title; } .cn-swash{ grid-area:swash; } .cn-sub{ grid-area:sub; } .cn-note{ grid-area:note; } .cine .ht-keys{ grid-area:keys; }
     .cn-steps{ grid-area:steps; } .cn-title .l1{ font-size:clamp(32px,6vw,46px); } .cn-steps{ gap:8px; }
   }
+  /* small phones on their side: everything, START included, on one screen */
+  @media (orientation:landscape) and (max-height:385px){
+    .cn-bar{ height:10px; } .cine{ padding-top:14px; padding-bottom:16px; } .ht.cn{ padding-top:4px; row-gap:2px; } .cn-title .l1{ font-size:clamp(28px,5.4vw,38px); } .cn-title .l2{ font-size:18px; }
+    .cn-steps{ gap:4px; } .cn-steps em{ font-size:20px; } .cn-n{ font-size:30px; } .cn-steps p{ font-size:14px; line-height:1.2; } .cn-steps small{ font-size:12px; line-height:1.3; } .cn-note{ font-size:15px; } .cine .ht-keys{ display:none !important; }
+    .btn.cn-go{ font-size:22px; min-height:44px; padding:7px 26px; margin-top:4px; }
+  }
   @media (max-height:700px) and (orientation:portrait){
     .ht.cn{ gap:7px; padding-top:max(12px,3vh); } .cn-title .l1{ font-size:clamp(34px,11vw,48px); } .cn-title .l2{ font-size:clamp(19px,6vw,26px); }
     .cn-steps{ gap:8px; margin-top:2px; } .cn-steps em{ font-size:22px; } .cn-n{ font-size:34px; flex-basis:32px; } .cn-steps p{ font-size:14px; }
@@ -222,7 +294,7 @@
      sets, on #ovTitle: --lg (CORNER STORE's font size, fitted to min(88vw,620px)), --lgTop (the logo's top: centred in the sky above
      the rooftop), --olE / --olM / --olD (the navy outlines + drop shadows), --sgX/--sgY/--sgW/--sgH (the painted sign's screen rect,
      at least 44px tall). Nothing here uses transform: GSAP owns transforms and its clearProps wipes inline styles. */
-  #ovTitle.art .card{ position:absolute; left:0; right:0; top:var(--lgTop,20px); margin:0; width:auto; max-width:none; padding:0;
+  #ovTitle.art .card{ position:absolute; left:0; right:var(--lgR,0px); top:var(--lgTop,20px); margin:0; width:auto; max-width:none; padding:0;
     background:none; border:0; box-shadow:none; font-family:'Sedgwick Ave Display',Impact,'Arial Black',sans-serif; pointer-events:none; }
   #ovTitle.art .eyebrow{ font-size:max(11px,calc(var(--lg) * .3)); letter-spacing:.03em; color:var(--cream); margin-bottom:calc(var(--lg) * .18); text-shadow:var(--olE); }
   #ovTitle.art .title{ font-size:var(--lg); line-height:1.1; font-weight:400; color:var(--gold); text-shadow:var(--olM); }
@@ -539,6 +611,7 @@ var FR={w:1024,h:1536,cx:530,foot:1338,doorH:200,
   sign:{x:308,y:850,w:437,h:80}, open:{x:322,y:1040,w:104,h:56}, lamp:{x:225,y:575},
   signtap:{x:300,y:850,w:444,h:88, clip:{x:305,y:867,w:424,h:65}},   // the store layer's rect that title_signtap replaces: the sign with CORNER STORE rebuilt as TAP TO START (exact 1:1 crop, same pixels outside the letters; clip: the box the letters changed (frame x 307..726, y 869..929, plus a pixel or two))
   roof:511};                          // frame y of the rooftop line: the title lettering sits centred in the sky above it
+var SIDE_DY=500;                  // phones on their side: the city stands behind the sidewalk left of the store, this many frame px lower than in the upright picture
 var CLOUD_SPEED=8;                // css px a second: the painted clouds drift left to right (title_clouds, drawCloudsArt). Slow, steady, never a flash.
 var ARTK=["sky","skyline","sides","store","street"], artImg={}, artState="none", artCbs=[];
 function loadArt(cb){
@@ -724,14 +797,15 @@ function bake(){
 
 /* ---- the painted street: one frame transform, layers as offsets on it ---- */
 function bakeArt(){
-  var tall=VW/VH<0.7, sc, ox, oy;
+  var tall=VW/VH<0.7, side=VW>VH*1.3&&VH<560, sc, ox, oy;                                      // side: a phone on its side
   if(tall){ sc=VW/826; oy=VH-FR.h*sc; ox=Math.min(0,Math.max(VW-FR.w*sc, VW/2-FR.cx*sc)); }   // phones: the whole store fits across; the frame sits low so the sky above the store is calm (card + button there)
+  else if(side){ sc=VH/760; oy=-640*sc; ox=VW*0.715-FR.cx*sc; }                                // the store fills the height on the right (sign to sidewalk), the lettering goes on the left
   else {                                                                                       // landscape / tablet: the WHOLE frame by height (sky, skyline, store, sidewalk, street), small enough that the card + button stay above the sign; the width is filled by mirrored copies
     sc=Math.min(VH/FR.h,(VH/2-105)/686); oy=VH-FR.h*sc; ox=VW/2-FR.cx*sc; }
   var c=document.createElement("canvas"); c.width=c.height=1; var cx=c.getContext("2d"), sk=artImg.sky;
   cx.drawImage(sk,0,0,sk.naturalWidth,2,0,0,1,1); var px=cx.getImageData(0,0,1,1).data;
   var ft=function(t0,t1,o){ o.t0=t0; o.t1=t1; return o; };
-  L={art:true, wide:!tall, s:sc, ox:ox, oy:oy, top:"rgb("+px[0]+","+px[1]+","+px[2]+")", foot:Math.round(oy+FR.foot*sc), disp:Math.round(clamp(170*sc,48,230)),
+  L={art:true, wide:!tall, side:side, s:sc, ox:ox, oy:oy, top:"rgb("+px[0]+","+px[1]+","+px[2]+")", foot:Math.round(oy+FR.foot*sc), disp:Math.round(clamp(170*sc,48,230)),
     G:{gy:oy+FR.foot*sc, walk:0},
     // once landed, the buildings, store and street stay put (no idle sway: the owner saw the buildings moving, Nov 15 2026); only the light pulses and the gag move
     f:{ sky:ft(0,0.55,{fade:1,ease:eOut}), clouds:ft(0,0.55,{fade:1,ease:eOut}), skyline:ft(0.15,0.8,{dy:VH*0.22,fade:1,ease:eOut}),
@@ -789,9 +863,10 @@ function layoutTitle(){
   if(!card||!main||!L||!L.art) return;
   var st=host.style, s=L.s, FONT="40px 'Sedgwick Ave Display'";
   host.classList.add("art");
-  st.setProperty("--lg","200px"); var w200=main.offsetWidth||1;
-  var fs=200*Math.min(VW*0.88,620)/w200;                                 // CORNER STORE fitted to min(88vw, 620px) wide
-  var pad=parseFloat(getComputedStyle(host).paddingTop)||0, roof=L.oy+FR.roof*s, avail=roof-LOGO_GAP-pad;   // the sky between the top padding and the rooftop line (8 px kept clear above the roof)
+  st.setProperty("--lg","200px"); var w200=main.offsetWidth||1, free=L.side? L.ox+100*s : VW;  // sideways: the room left of the store
+  st.setProperty("--lgR",L.side? (VW-free).toFixed(1)+"px" : "0px");
+  var fs=200*(L.side? free*0.84 : Math.min(VW*0.88,620))/w200;                                 // CORNER STORE fitted to min(88vw, 620px) wide
+  var pad=parseFloat(getComputedStyle(host).paddingTop)||0, roof=L.oy+FR.roof*s, avail; if(L.side) roof=L.oy+(FR.roof+SIDE_DY)*s; avail=roof-LOGO_GAP-pad;   // the sky between the top padding and the rooftop line (8 px kept clear above the roof)
   var set=function(f){ fs=f; st.setProperty("--lg",f.toFixed(2)+"px");
     st.setProperty("--olM",outline(C.navy,Math.max(2,f*0.07),f*0.12));
     st.setProperty("--olE",outline(C.navy,Math.max(1.5,f*0.035),0));
@@ -861,8 +936,8 @@ function still(){
     g.setTransform(Q,0,0,Q,0,0); g.imageSmoothingEnabled=true; g.imageSmoothingQuality="high"; draw(); return c; }
   try{
     var back=layer(function(){ g.fillStyle=L.top; g.fillRect(0,0,VW,VH); if(wd) tile("sky",o); else put("sky",F.sky,0,FR.w,o); });
-    var mid=layer(function(){ if(wd) tile("skyline",o); else put("skyline",F.skyline,0,FR.w,o);
-      if(wd){ bands(o,false); bands(o,true); } put("sides",F.sideL,0,FR.w/2,o); put("sides",F.sideR,FR.w/2,FR.w,o); put("store",F.store,0,FR.w,o); });
+    var mid=layer(function(){ if(L.side) tile("skyline",{x:o.x,y:o.y+SIDE_DY*L.s,a:o.a}); else if(wd) tile("skyline",o); else put("skyline",F.skyline,0,FR.w,o);
+      if(wd){ if(!L.side) bands(o,false); bands(o,true); } if(!L.side) put("sides",F.sideL,0,FR.w/2,o); put("sides",F.sideR,FR.w/2,FR.w,o); put("store",F.store,0,FR.w,o); });
     var front=layer(function(){ if(wd) tile("street",o); else put("street",F.street,0,FR.w,o); });
     STILL={L:L, w:cv.width, h:cv.height, back:back, mid:mid, front:front};
   } finally { g=keep; }
@@ -882,10 +957,10 @@ function drawArt(){
   g.fillStyle=L.top; g.fillRect(0,0,VW,VH);                                   // above a low-anchored frame: the sky's own top colour
   if((o=artOff(F.sky))) { if(wd) tile("sky",o); else put("sky",F.sky,0,FR.w,o); }
   if(L.cl&&(o=artOff(F.clouds))) drawCloudsArt(o);                            // the clouds drift over the (cloud-free) sky, under everything else
-  if((o=artOff(F.skyline))) { if(wd) tile("skyline",o); else put("skyline",F.skyline,0,FR.w,o); }
+  if((o=artOff(F.skyline))) { if(L.side) tile("skyline",{x:o.x,y:o.y+SIDE_DY*L.s,a:o.a}); else if(wd) tile("skyline",o); else put("skyline",F.skyline,0,FR.w,o); }
   oL=artOff(F.sideL); oR=artOff(F.sideR);
-  if(wd){ if(oL) bands(oL,false); if(oR) bands(oR,true); }
-  if(oL) put("sides",F.sideL,0,FR.w/2,oL); if(oR) put("sides",F.sideR,FR.w/2,FR.w,oR);
+  if(wd){ if(oL&&!L.side) bands(oL,false); if(oR) bands(oR,true); }
+  if(oL&&!L.side) put("sides",F.sideL,0,FR.w/2,oL); if(oR) put("sides",F.sideR,FR.w/2,FR.w,oR);
   oS=artOff(F.store); if(oS) put("store",F.store,0,FR.w,oS);
   }
   if(oS&&SG.cv){                                                               // the sign's other word, faded in over the store layer, same transform and offset, so it lines up pixel for pixel and flies in with the store

@@ -70,6 +70,7 @@ var FR={w:1024,h:1536,cx:530,foot:1338,doorH:200,
   sign:{x:308,y:850,w:437,h:80}, open:{x:322,y:1040,w:104,h:56}, lamp:{x:225,y:575},
   signtap:{x:300,y:850,w:444,h:88, clip:{x:305,y:867,w:424,h:65}},   // the store layer's rect that title_signtap replaces: the sign with CORNER STORE rebuilt as TAP TO START (exact 1:1 crop, same pixels outside the letters; clip: the box the letters changed (frame x 307..726, y 869..929, plus a pixel or two))
   roof:511};                          // frame y of the rooftop line: the title lettering sits centred in the sky above it
+var SIDE_DY=500;                  // phones on their side: the city stands behind the sidewalk left of the store, this many frame px lower than in the upright picture
 var CLOUD_SPEED=8;                // css px a second: the painted clouds drift left to right (title_clouds, drawCloudsArt). Slow, steady, never a flash.
 var ARTK=["sky","skyline","sides","store","street"], artImg={}, artState="none", artCbs=[];
 function loadArt(cb){
@@ -255,14 +256,15 @@ function bake(){
 
 /* ---- the painted street: one frame transform, layers as offsets on it ---- */
 function bakeArt(){
-  var tall=VW/VH<0.7, sc, ox, oy;
+  var tall=VW/VH<0.7, side=VW>VH*1.3&&VH<560, sc, ox, oy;                                      // side: a phone on its side
   if(tall){ sc=VW/826; oy=VH-FR.h*sc; ox=Math.min(0,Math.max(VW-FR.w*sc, VW/2-FR.cx*sc)); }   // phones: the whole store fits across; the frame sits low so the sky above the store is calm (card + button there)
+  else if(side){ sc=VH/760; oy=-640*sc; ox=VW*0.715-FR.cx*sc; }                                // the store fills the height on the right (sign to sidewalk), the lettering goes on the left
   else {                                                                                       // landscape / tablet: the WHOLE frame by height (sky, skyline, store, sidewalk, street), small enough that the card + button stay above the sign; the width is filled by mirrored copies
     sc=Math.min(VH/FR.h,(VH/2-105)/686); oy=VH-FR.h*sc; ox=VW/2-FR.cx*sc; }
   var c=document.createElement("canvas"); c.width=c.height=1; var cx=c.getContext("2d"), sk=artImg.sky;
   cx.drawImage(sk,0,0,sk.naturalWidth,2,0,0,1,1); var px=cx.getImageData(0,0,1,1).data;
   var ft=function(t0,t1,o){ o.t0=t0; o.t1=t1; return o; };
-  L={art:true, wide:!tall, s:sc, ox:ox, oy:oy, top:"rgb("+px[0]+","+px[1]+","+px[2]+")", foot:Math.round(oy+FR.foot*sc), disp:Math.round(clamp(170*sc,48,230)),
+  L={art:true, wide:!tall, side:side, s:sc, ox:ox, oy:oy, top:"rgb("+px[0]+","+px[1]+","+px[2]+")", foot:Math.round(oy+FR.foot*sc), disp:Math.round(clamp(170*sc,48,230)),
     G:{gy:oy+FR.foot*sc, walk:0},
     // once landed, the buildings, store and street stay put (no idle sway: the owner saw the buildings moving, Nov 15 2026); only the light pulses and the gag move
     f:{ sky:ft(0,0.55,{fade:1,ease:eOut}), clouds:ft(0,0.55,{fade:1,ease:eOut}), skyline:ft(0.15,0.8,{dy:VH*0.22,fade:1,ease:eOut}),
@@ -320,9 +322,10 @@ function layoutTitle(){
   if(!card||!main||!L||!L.art) return;
   var st=host.style, s=L.s, FONT="40px 'Sedgwick Ave Display'";
   host.classList.add("art");
-  st.setProperty("--lg","200px"); var w200=main.offsetWidth||1;
-  var fs=200*Math.min(VW*0.88,620)/w200;                                 // CORNER STORE fitted to min(88vw, 620px) wide
-  var pad=parseFloat(getComputedStyle(host).paddingTop)||0, roof=L.oy+FR.roof*s, avail=roof-LOGO_GAP-pad;   // the sky between the top padding and the rooftop line (8 px kept clear above the roof)
+  st.setProperty("--lg","200px"); var w200=main.offsetWidth||1, free=L.side? L.ox+100*s : VW;  // sideways: the room left of the store
+  st.setProperty("--lgR",L.side? (VW-free).toFixed(1)+"px" : "0px");
+  var fs=200*(L.side? free*0.84 : Math.min(VW*0.88,620))/w200;                                 // CORNER STORE fitted to min(88vw, 620px) wide
+  var pad=parseFloat(getComputedStyle(host).paddingTop)||0, roof=L.oy+FR.roof*s, avail; if(L.side) roof=L.oy+(FR.roof+SIDE_DY)*s; avail=roof-LOGO_GAP-pad;   // the sky between the top padding and the rooftop line (8 px kept clear above the roof)
   var set=function(f){ fs=f; st.setProperty("--lg",f.toFixed(2)+"px");
     st.setProperty("--olM",outline(C.navy,Math.max(2,f*0.07),f*0.12));
     st.setProperty("--olE",outline(C.navy,Math.max(1.5,f*0.035),0));
@@ -392,8 +395,8 @@ function still(){
     g.setTransform(Q,0,0,Q,0,0); g.imageSmoothingEnabled=true; g.imageSmoothingQuality="high"; draw(); return c; }
   try{
     var back=layer(function(){ g.fillStyle=L.top; g.fillRect(0,0,VW,VH); if(wd) tile("sky",o); else put("sky",F.sky,0,FR.w,o); });
-    var mid=layer(function(){ if(wd) tile("skyline",o); else put("skyline",F.skyline,0,FR.w,o);
-      if(wd){ bands(o,false); bands(o,true); } put("sides",F.sideL,0,FR.w/2,o); put("sides",F.sideR,FR.w/2,FR.w,o); put("store",F.store,0,FR.w,o); });
+    var mid=layer(function(){ if(L.side) tile("skyline",{x:o.x,y:o.y+SIDE_DY*L.s,a:o.a}); else if(wd) tile("skyline",o); else put("skyline",F.skyline,0,FR.w,o);
+      if(wd){ if(!L.side) bands(o,false); bands(o,true); } if(!L.side) put("sides",F.sideL,0,FR.w/2,o); put("sides",F.sideR,FR.w/2,FR.w,o); put("store",F.store,0,FR.w,o); });
     var front=layer(function(){ if(wd) tile("street",o); else put("street",F.street,0,FR.w,o); });
     STILL={L:L, w:cv.width, h:cv.height, back:back, mid:mid, front:front};
   } finally { g=keep; }
@@ -413,10 +416,10 @@ function drawArt(){
   g.fillStyle=L.top; g.fillRect(0,0,VW,VH);                                   // above a low-anchored frame: the sky's own top colour
   if((o=artOff(F.sky))) { if(wd) tile("sky",o); else put("sky",F.sky,0,FR.w,o); }
   if(L.cl&&(o=artOff(F.clouds))) drawCloudsArt(o);                            // the clouds drift over the (cloud-free) sky, under everything else
-  if((o=artOff(F.skyline))) { if(wd) tile("skyline",o); else put("skyline",F.skyline,0,FR.w,o); }
+  if((o=artOff(F.skyline))) { if(L.side) tile("skyline",{x:o.x,y:o.y+SIDE_DY*L.s,a:o.a}); else if(wd) tile("skyline",o); else put("skyline",F.skyline,0,FR.w,o); }
   oL=artOff(F.sideL); oR=artOff(F.sideR);
-  if(wd){ if(oL) bands(oL,false); if(oR) bands(oR,true); }
-  if(oL) put("sides",F.sideL,0,FR.w/2,oL); if(oR) put("sides",F.sideR,FR.w/2,FR.w,oR);
+  if(wd){ if(oL&&!L.side) bands(oL,false); if(oR) bands(oR,true); }
+  if(oL&&!L.side) put("sides",F.sideL,0,FR.w/2,oL); if(oR) put("sides",F.sideR,FR.w/2,FR.w,oR);
   oS=artOff(F.store); if(oS) put("store",F.store,0,FR.w,oS);
   }
   if(oS&&SG.cv){                                                               // the sign's other word, faded in over the store layer, same transform and offset, so it lines up pixel for pixel and flies in with the store

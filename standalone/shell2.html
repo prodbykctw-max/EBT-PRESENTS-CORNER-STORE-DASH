@@ -12,6 +12,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Store Dash">
 <link rel="manifest" href="game.webmanifest">
+<style>:root{--bars-bg:#0a0a0c;--bars-ink:#fff3e0;--bars-hot:#F5C518;--bars-head:'Sedgwick Ave Display',Impact,sans-serif}</style>
+<script>%%BARS%%</script>
 <title>Corner Store Dash: the EBT browser game</title>
 <style>
   :root{ --pink:#E85D9E; --magenta:#C2255C; --gold:#F5C518; --cream:#FFF3E0; --coral:#F08C4B; --navy:#1E2340; --ink:#0A0A0C; }
@@ -158,6 +160,12 @@
     .cn-slate{ grid-area:slate; } .cn-title{ grid-area:title; } .cn-swash{ grid-area:swash; } .cn-sub{ grid-area:sub; } .cn-note{ grid-area:note; } .cine .ht-keys{ grid-area:keys; }
     .cn-steps{ grid-area:steps; } .cn-title .l1{ font-size:clamp(32px,6vw,46px); } .cn-steps{ gap:8px; }
   }
+  /* small phones on their side: everything, START included, on one screen */
+  @media (orientation:landscape) and (max-height:385px){
+    .cn-bar{ height:10px; } .cine{ padding-top:14px; padding-bottom:16px; } .ht.cn{ padding-top:4px; row-gap:2px; } .cn-title .l1{ font-size:clamp(28px,5.4vw,38px); } .cn-title .l2{ font-size:18px; }
+    .cn-steps{ gap:4px; } .cn-steps em{ font-size:20px; } .cn-n{ font-size:30px; } .cn-steps p{ font-size:14px; line-height:1.2; } .cn-steps small{ font-size:12px; line-height:1.3; } .cn-note{ font-size:15px; } .cine .ht-keys{ display:none !important; }
+    .btn.cn-go{ font-size:22px; min-height:44px; padding:7px 26px; margin-top:4px; }
+  }
   @media (max-height:700px) and (orientation:portrait){
     .ht.cn{ gap:7px; padding-top:max(12px,3vh); } .cn-title .l1{ font-size:clamp(34px,11vw,48px); } .cn-title .l2{ font-size:clamp(19px,6vw,26px); }
     .cn-steps{ gap:8px; margin-top:2px; } .cn-steps em{ font-size:22px; } .cn-n{ font-size:34px; flex-basis:32px; } .cn-steps p{ font-size:14px; }
@@ -222,7 +230,7 @@
      sets, on #ovTitle: --lg (CORNER STORE's font size, fitted to min(88vw,620px)), --lgTop (the logo's top: centred in the sky above
      the rooftop), --olE / --olM / --olD (the navy outlines + drop shadows), --sgX/--sgY/--sgW/--sgH (the painted sign's screen rect,
      at least 44px tall). Nothing here uses transform: GSAP owns transforms and its clearProps wipes inline styles. */
-  #ovTitle.art .card{ position:absolute; left:0; right:0; top:var(--lgTop,20px); margin:0; width:auto; max-width:none; padding:0;
+  #ovTitle.art .card{ position:absolute; left:0; right:var(--lgR,0px); top:var(--lgTop,20px); margin:0; width:auto; max-width:none; padding:0;
     background:none; border:0; box-shadow:none; font-family:'Sedgwick Ave Display',Impact,'Arial Black',sans-serif; pointer-events:none; }
   #ovTitle.art .eyebrow{ font-size:max(11px,calc(var(--lg) * .3)); letter-spacing:.03em; color:var(--cream); margin-bottom:calc(var(--lg) * .18); text-shadow:var(--olE); }
   #ovTitle.art .title{ font-size:var(--lg); line-height:1.1; font-weight:400; color:var(--gold); text-shadow:var(--olM); }

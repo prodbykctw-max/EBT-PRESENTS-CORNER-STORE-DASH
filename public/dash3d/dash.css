@@ -117,3 +117,5 @@ body:not(.t) #hit{right:var(--r);bottom:calc(var(--b) + 118px);min-width:178px;h
 @media (max-width:640px) and (max-height:610px){#sec h3{font-size:28px}#sec h3 span{display:inline;margin-left:8px}#slist b{font-size:15px}#slist small{font-size:15px}#slist li{padding:2px 0 3px}}
 /* he has you: the words stay off his face */
 #msg.up{top:calc(var(--t) + 176px)}@media (min-width:641px),(max-height:460px){#msg.up{top:calc(var(--t) + 6px)}}
+/* sideways: the turning hint sits above GRAB, not through it */
+@media (max-height:460px){.t #aim{bottom:calc(var(--b) + 116px)}}
