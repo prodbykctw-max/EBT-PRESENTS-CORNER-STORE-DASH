@@ -30,6 +30,14 @@
 
 **No flashing: nothing on screen may flash (WCAG 2.3.1); pulses are at most 1 change cycle per second, smooth (eased, never a hard on/off); the owner has epilepsy.** This holds for every player, not only reduced-motion users: no full-screen or large-area flashes (no white or red overlays, no strobing), no saturated red flashing, no instant toggle faster than once a second. Police lights are BLUE only (Georgia reserves flashing blue for law enforcement), a soft left/right swell at 0.8 a second or slower, small on screen. Before adding any glow, blink, pulse, flash or alternating stripe, check its rate. Every source and its measured rate: docs/DRIVE.md "No flashing".
 
+## Reuse before you build
+
+Before building a new system, look for an existing one we can reuse or extend.
+
+1. Search this repo first, including its other branches (`git fetch origin`, then `git grep`).
+2. Then check the owner's other repos. Many of them already have the same kinds of parts: full screen handling, page transitions, leaderboards, rate limits, offline support, 3D people, cars and film finish.
+3. If something close exists, extend it. Build new only when nothing fits, and say in the pull request what you found and why it did not fit.
+
 ## Before deciding something doesn't exist
 
 - `git fetch origin` first. Branches are invisible until fetched; the whole drive level once looked missing
