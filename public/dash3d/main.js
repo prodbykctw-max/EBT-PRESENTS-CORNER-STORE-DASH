@@ -17,6 +17,7 @@ import { Headset } from './vr.js';
 import { drawMap } from './minimap.js';
 import { Glow, sameSide } from './glow.js';
 import { has as hazy } from './look.js';
+import { Flop, makeWear } from './flop.js';
 import { Folk, talk, SOUR, drawFolk } from './people.js';
 
 const $ = (i) => document.getElementById(i), Q = new URLSearchParams(location.search), touch = matchMedia('(pointer: coarse)').matches || Q.has('touch'), QA = Q.has('qa'); document.body.classList.toggle('t', touch);
@@ -63,13 +64,13 @@ async function buildBully(loader) {
   o.traverse((m) => { if (m.isMesh) { m.frustumCulled = false; const s = m.material; m.material = makeBullyMaterial(new THREE.MeshLambertMaterial({ map: s.map, side: s.side })); } });
   const mixer = new THREE.AnimationMixer(o), act = {}; for (const [k, c] of [['stand', makeStandClip(walk)], ['walk', addArmSwing(walk, o, ARMS.walk)], ['run', addArmSwing(makeRunClip(walk), o, ARMS.run)]]) { act[k] = mixer.clipAction(c); act[k].play(); act[k].setEffectiveWeight(k === 'stand' ? 1 : 0); }
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 2, 32, 32, 31); q.addColorStop(0, 'rgba(0,0,0,.85)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64);
-  const sh = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.015; scene.add(o, sh); const get = (n) => o.getObjectByName(n); S.him = { o, mixer, act, sh, w: [1, 0, 0], ph: 0, down: 0, eyes: 0, arms: ['L', 'R'].map((k) => [get(k + '_Upperarm'), get(k + '_Forearm'), get(k + '_Hand')]), head: get('Head') };
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.015; scene.add(o, sh); const get = (n) => o.getObjectByName(n); S.him = { o, mixer, act, sh, w: [1, 0, 0], ph: 0, flop: new Flop(), wear: makeWear(THREE, o), eyes: 0, arms: ['L', 'R'].map((k) => [get(k + '_Upperarm'), get(k + '_Forearm'), get(k + '_Hand')]), head: get('Head') };
 }
 function drawBully(dt) {
   const h = S.him, b = S.bully; if (!h) return; const out = b.mode === 'wait' && S.state !== 'title' && S.state !== 'load'; h.o.visible = !out; h.sh.visible = !out && b.z < M.D; h.sh.position.x = b.x; h.sh.position.z = b.z;
-  h.down += ((b.hurt === 'down' && b.stun > 0.7 ? 1 : 0) - h.down) * Math.min(1, dt * (b.hurt === 'down' ? 9 : 4)); h.eyes += ((b.hurt === 'blind' && b.stun > 0.4 ? 1 : 0) - h.eyes) * Math.min(1, dt * 9); h.o.position.set(b.x, 0.13 * h.down, b.z); h.o.rotation.set(-1.5 * h.down, b.yaw, 0, 'YXZ'); doorStep(dt);
+  const f = h.flop; if (out && !f.still) f.reset(); f.step(dt, b.hurt, b.stun); h.eyes += ((b.hurt === 'blind' && b.stun > 0.4 ? 1 : 0) - h.eyes) * Math.min(1, dt * 9); h.o.position.set(b.x, 0.13 * f.down, b.z); h.o.rotation.set(-f.tilt, b.yaw, 0, 'YXZ'); doorStep(dt);
   const v = b.v, run = Math.max(0, Math.min(1, (v - 1.8) / 1.0)), mv = Math.min(1, v / 0.6), w = [1 - mv, mv * (1 - run), mv * run]; ['stand', 'walk', 'run'].forEach((k, i) => { h.w[i] += (w[i] - h.w[i]) * Math.min(1, dt * 9); h.act[k].setEffectiveWeight(h.w[i]); h.act[k].setEffectiveTimeScale(k === 'stand' ? 1 : 1); });
-  const plant = run > 0.5 ? 2.45 : 1.25; h.mixer.update(dt * Math.min(2, Math.max(0.35, v / plant))); if (h.eyes > 0.01) coverEyes(h, b.yaw); const p0 = h.ph; h.ph += v * dt; if (Math.floor(p0 / 0.95) !== Math.floor(h.ph / 0.95) && S.state === 'play') { const dx = b.x - S.you.x, dz = b.z - S.you.z, d = Math.hypot(dx, dz); snd.hisStep(d, Math.max(-1, Math.min(1, (dx * Math.cos(S.yaw) - dz * Math.sin(S.yaw)) / Math.max(1, d)))); }
+  const plant = run > 0.5 ? 2.45 : 1.25; h.wear.off(); h.mixer.update(dt * Math.min(2, Math.max(0.35, v / plant))); h.wear.on(f); if (h.eyes > 0.01) coverEyes(h, b.yaw); const p0 = h.ph; h.ph += v * dt; if (Math.floor(p0 / 0.95) !== Math.floor(h.ph / 0.95) && S.state === 'play') { const dx = b.x - S.you.x, dz = b.z - S.you.z, d = Math.hypot(dx, dz); snd.hisStep(d, Math.max(-1, Math.min(1, (dx * Math.cos(S.yaw) - dz * Math.sin(S.yaw)) / Math.max(1, d)))); }
   const [on, fl] = store.light(b.x, b.z), L = 0.5 + Math.min(1.1, (on + fl * U.uFlick.value)) * 0.5; hemi.intensity += (L * 2.3 - hemi.intensity) * Math.min(1, dt * 6); sun.intensity = hemi.intensity * 0.9; sun.position.set(b.x + (camera.matrixWorld.elements[12] - b.x) * 0.25, 3, b.z + (camera.matrixWorld.elements[14] - b.z) * 0.25); sun.target.position.set(b.x, 1.1, b.z);
 }
 
