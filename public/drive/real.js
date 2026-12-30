@@ -20,6 +20,7 @@ export { RealLook } from './real-post.js';
 export { carLights } from './streetlight.js';
 export { CarDamage, TyreFX } from './wreck.js';
 export { GRASS_CAR } from './landscape.js';
+export { treeCards, TREE_CARDS_ON } from './treecards.js';
 
 const W = new THREE.Vector3(0.2126, 0.7152, 0.0722);
 
@@ -409,6 +410,21 @@ function leafPatch() {
     f = rep(f, '#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(0.7, 1.0, vLeafH); reflectedLight.indirectSpecular *= mix(0.6, 1.0, vLeafH);', 'replace');
     sh.fragmentShader = f;
   };
+}
+
+/** the same light on the far trees' cards (treecards.js): impMask is 0 on bark, else 0.1 + 0.9 x the height in the canopy (vLeafH above) */
+export function cardLeafLight(m) {
+  chain(m, (sh) => {
+    let f = rep(sh.fragmentShader, '#include <emissivemap_fragment>', `
+      float vLeafH = clamp((impMask - 0.1) / 0.9, 0.0, 1.0), isLeaf = step(0.05, impMask);
+      #if NUM_DIR_LIGHTS > 0
+        float lt = pow(clamp(-dot(directionalLights[0].direction, normalize(vViewPosition)), 0.0, 1.0), 1.2);
+        totalEmissiveRadiance += isLeaf * diffuseColor.rgb * directionalLights[0].color * lt * 0.45 * mix(0.5, 1.0, vLeafH);
+      #endif`);
+    // (directDiffuse: the crown's shade on itself, which the real leaves get from the shadow map)
+    f = rep(f, '#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(0.7, 1.0, vLeafH); reflectedLight.indirectSpecular *= mix(0.6, 1.0, vLeafH); reflectedLight.directDiffuse *= mix(1.0, mix(0.28, 0.9, vLeafH), isLeaf); reflectedLight.directSpecular *= 0.25;', 'replace');
+    sh.fragmentShader = f;
+  }, 'cardleaf');
 }
 
 /** landscape.js builds the terrain wound face-down (its comment says up), so from above it is back-face culled and the sky dome shows
