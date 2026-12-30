@@ -22,6 +22,7 @@ const bullyB64 = readFileSync(here('bully.b64'), 'utf8').trim();
 const itemsB64 = readFileSync(here('items.b64'), 'utf8').trim();
 const cartPB64 = readFileSync(here('cartp.b64'), 'utf8').trim();   // the ending: you in the shopping cart (portrait frames, side-view wheel frames)
 const cartSB64 = readFileSync(here('carts.b64'), 'utf8').trim();
+const bars = readFileSync(here('../public/dash3d/fullscreen.js'), 'utf8');   // the swipe-up-for-full-screen screen and the long-press guard: one copy, shared with the 3D game
 // GSAP (motion): one vendored copy, shared with the drive (public/drive/vendor/gsap.min.js)
 const titleScene = readFileSync(here('titlescene.js'), 'utf8');   // the title screen's painted street (its own script, before the game)
 const titleArt = Object.fromEntries(['sky', 'clouds', 'skyline', 'sides', 'store', 'street', 'signtap'].map((k) => [k, readFileSync(here(`title_${k}.b64`), 'utf8').trim()]));   // the title's painted layers (WebP, alpha)
@@ -52,6 +53,7 @@ const out = shell
   .replaceAll('\\u00a9', '©')
   .replaceAll('\\u2014', '—')
   // last and verbatim: the glyph unescaping above is for shell2.html / csd.js, never library code
+  .replace('%%BARS%%', () => bars)
   .replace('%%GSAP%%', () => gsapSrc);
 
 writeFileSync(here('index.html'), out);

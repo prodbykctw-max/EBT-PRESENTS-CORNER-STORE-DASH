@@ -192,3 +192,6 @@ the score goes into an on-device list for that session, marked OFFLINE. The v1 m
 
 Lighthouse ≥ 85 for performance, accessibility, best practices and SEO. Run `npm run lighthouse`
 against `npm run dev`, which audits the dev server's `/` (the v1 page).
+
+## Phones, both ways round
+`public/dash3d/fullscreen.js` is the same file in every game: the "Swipe up for full screen" screen when an iPhone is sideways and Safari is showing its bars (Android gets a tap for full screen), and the guard that stops a held finger opening menus or selecting text. Change it in one game, copy it to all. Test it on a computer with `?bars=iphone` in a short, wide window.
