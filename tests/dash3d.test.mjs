@@ -215,3 +215,13 @@ test("sound: the 3D game's own, and the overhead game's fast tune only while he 
   const l = []; chaseStep((...a) => l.push(a), 0); assert.equal(l.length, 2); chaseStep((...a) => l.push(a), 1); assert.equal(l.length, 3);
   assert.ok(main.includes("S.state === 'play' && S.bully.mode === 'chase' && !S.bully.hurt")); assert.equal((main.match(/snd\.music\(after\(\)\)/g) || []).length, 2); assert.ok(!main.includes('snd.fx'), 'no other overhead sound (owner had them taken out again)'); for (const k of ['grab', 'heart', 'spotted', 'door', 'win', 'lose']) assert.ok(main.includes('snd.' + k), k);
 });
+
+test('a knock-down is a fall, not a plank: he lands in under half a second, bounces, settles, and is on his feet when he may chase again', async () => {
+  const { Flop, FLAT } = await import('../public/dash3d/flop.js');
+  for (const fps of [20, 60, 144]) {
+    const f = new Flop(), sec = 5; let left = sec, hit = 0, worst = 0, peakArm = 0; for (let i = 0; i < sec * fps; i++) { f.step(1 / fps, 'down', left); left -= 1 / fps; if (f.thud && !hit) hit = i / fps; for (const k in f.a) worst = Math.max(worst, Math.abs(f.a[k].x)); peakArm = Math.min(peakArm, f.a.armL.x); if (i === 2 * fps) assert.ok(Math.abs(f.tilt - FLAT) < 1e-6, 'flat on his back after two seconds'); }
+    assert.ok(hit > 0.3 && hit < 0.5, `lands with the thud: ${hit}`); assert.ok(peakArm < -1, 'his arms are thrown'); assert.ok(worst <= 2.7, 'no joint past where joints go'); assert.ok(f.tilt < 0.02, `up again: ${f.tilt}`);
+    for (let i = 0; i < 3 * fps; i++) f.step(1 / fps, null, 0); assert.ok(f.still && f.tilt === 0, 'and then nothing of it is left');
+  }
+  const p = new Flop(); p.step(1 / 60, 'push', 2); for (let i = 0; i < 4; i++) p.step(1 / 60, 'push', 2); assert.ok(p.a.chest.x < -0.05 && p.tilt === 0, 'a shove rocks him, it does not floor him');
+});
